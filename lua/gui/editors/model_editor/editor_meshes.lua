@@ -150,7 +150,6 @@ function gui.WIModelEditorMeshes:SetModel(mdl)
 						if util.is_valid(pContext) == false then
 							return
 						end
-						pContext:SetPos(input.get_cursor_pos())
 						pContext:AddItem(locale.get_text("mde_assign_distinct_material"), function()
 							local matIdx = mdl:AssignDistinctMaterial(meshGroup, mesh, subMesh)
 						end)
