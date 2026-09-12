@@ -1,9 +1,6 @@
 -- SPDX-FileCopyrightText: (c) 2022 Silverlan <opensource@pragma-engine.com>
 -- SPDX-License-Identifier: MIT
 
-include("/gui/layout/vbox.lua")
-include("/gui/layout/hbox.lua")
-
 util.register_class("gui.WIModelEditorInfo", gui.Base, gui.WIModelEditorPanel)
 
 function gui.WIModelEditorInfo:__init()
