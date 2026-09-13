@@ -13,7 +13,7 @@ function gui.WIModelEditorFlexes:OnInitialize()
 	gui.Base.OnInitialize(self)
 
 	local pFlexControllers = gui.create("WITable", self)
-	pFlexControllers:SetAutoAlignToParent(true, false)
+	pFlexControllers:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
 	pFlexControllers:SetScrollable(true)
 	pFlexControllers:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pFlexControllers:SetRowHeight(20)
@@ -26,7 +26,7 @@ function gui.WIModelEditorFlexes:OnInitialize()
 	self.m_pFlexControllers = pFlexControllers
 
 	local pFlexes = gui.create("WITable", self)
-	pFlexes:SetAutoAlignToParent(true, false)
+	pFlexes:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
 	pFlexes:SetScrollable(true)
 	pFlexes:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pFlexes:SetRowHeight(20)

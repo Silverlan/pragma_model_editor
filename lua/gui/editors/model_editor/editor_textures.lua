@@ -14,7 +14,7 @@ function gui.WIModelEditorTextures:OnInitialize()
 	self.m_shader = shader.get("mde_flat_animated")
 
 	local pContainer = gui.create("WIGridPanel", self)
-	pContainer:SetAutoAlignToParent(true)
+	pContainer:SetAlignment(gui.ALIGNMENT_FILL)
 	self.m_pContainer = pContainer
 
 	local pLbMatPaths = gui.create("WIText")

@@ -523,7 +523,7 @@ function gui.WIModelView:InitializeViewport(width, height)
 	self.m_drawSceneInfo.scene = self.m_scene
 
 	local pBg = gui.create("viewport", self)
-	pBg:SetAutoAlignToParent(true)
+	pBg:SetAlignment(gui.ALIGNMENT_FILL)
 	pBg:SetMovementControlsEnabled(false)
 	self.m_pBg = pBg
 	local bRender = false

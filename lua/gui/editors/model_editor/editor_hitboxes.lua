@@ -19,7 +19,7 @@ function gui.WIModelEditorHitboxes:OnInitialize()
 	self.m_shaderFlat = nil -- shader.get("mde_flat")
 
 	local pHitboxes = gui.create("WITable", self)
-	pHitboxes:SetAutoAlignToParent(true)
+	pHitboxes:SetAlignment(gui.ALIGNMENT_FILL)
 	pHitboxes:SetScrollable(true)
 	pHitboxes:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pHitboxes:SetRowHeight(20)

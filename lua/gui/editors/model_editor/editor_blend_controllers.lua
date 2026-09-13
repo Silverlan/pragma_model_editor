@@ -14,7 +14,7 @@ function gui.WIModelEditorBlendControllers:OnInitialize()
 	self.m_activeBlendController = ""
 	local pBlendControllers = gui.create("WITable", self)
 	pBlendControllers:SetHeight(186)
-	pBlendControllers:SetAutoAlignToParent(true, false)
+	pBlendControllers:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
 	pBlendControllers:SetScrollable(true)
 	pBlendControllers:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pBlendControllers:SetRowHeight(20)

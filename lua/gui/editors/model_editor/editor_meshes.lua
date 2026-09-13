@@ -14,7 +14,7 @@ function gui.WIModelEditorMeshes:OnInitialize()
 	gui.Base.OnInitialize(self)
 
 	local pMeshes = gui.create("pfm_tree_view", self)
-	pMeshes:SetAutoAlignToParent(true)
+	pMeshes:SetAlignment(gui.ALIGNMENT_FILL)
 	pMeshes:SetX(MARGIN_OFFSET)
 	-- pMeshes:SetScrollable(true)
 	pMeshes:SetSelectable(gui.Table.SELECTABLE_MODE_SINGLE)

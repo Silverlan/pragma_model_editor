@@ -160,7 +160,7 @@ function gui.WIModelEditor:OnInitialize()
 		1,
 		1
 	)
-	self.m_container:SetAutoFillContents(true)
+	-- self.m_container:SetAutoFillContents(true)
 
 	local mdlViewContainer = gui.create("aspect_ratio", self.m_container)
 	mdlViewContainer:SetHeight(460)
@@ -188,7 +188,7 @@ function gui.WIModelEditor:OnInitialize()
 		return self:FilterMeshes(ent, mdl, meshGroupId, meshGroup, mesh, subMesh, mat)
 	end)
 	pModelView:SetClearColor(Color.White)
-	pModelView:SetAutoAlignToParent(true)
+	pModelView:SetAlignment(gui.ALIGNMENT_FILL)
 
 	gui.create("resizer", self.m_container)
 
@@ -210,7 +210,7 @@ function gui.WIModelEditor:OnInitialize()
 	self.m_pTabInfo = pTabPanel:AddTab(locale.get_text("info"))
 	local pInfo = gui.create("model_editor_info", self.m_pTabInfo)
 	self.m_idInfo = self:AddPanel(self.m_pTabInfo, pInfo)
-	pInfo:SetAutoAlignToParent(true)
+	pInfo:SetAlignment(gui.ALIGNMENT_FILL)
 	pInfo:AddCallback("OnOptionChanged", function(pInfo, name, pCb, bActivated)
 		if self:IsValid() == false then
 			return
@@ -286,7 +286,7 @@ function gui.WIModelEditor:OnInitialize()
 	self.m_pTabAnimations = pTabPanel:AddTab(locale.get_text("animations"))
 	local pAnimations = gui.create("model_editor_animations", self.m_pTabAnimations)
 	self.m_idAnimations = self:AddPanel(self.m_pTabAnimations, pAnimations)
-	pAnimations:SetAutoAlignToParent(true)
+	pAnimations:SetAlignment(gui.ALIGNMENT_FILL)
 	pAnimations:AddCallback("OnAnimationSelected", function(pAnimations, anim)
 		if self:IsValid() == false then
 			return
@@ -297,22 +297,22 @@ function gui.WIModelEditor:OnInitialize()
 	self.m_pTabSkeleton = pTabPanel:AddTab(locale.get_text("skeleton"))
 	local pSkeleton = gui.create("model_editor_skeleton", self.m_pTabSkeleton)
 	self.m_idSkeleton = self:AddPanel(self.m_pTabSkeleton, pSkeleton)
-	pSkeleton:SetAutoAlignToParent(true)
+	pSkeleton:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabMeshes = pTabPanel:AddTab(locale.get_text("mde_meshes"))
 	local pMeshes = gui.create("model_editor_meshes", self.m_pTabMeshes)
 	self.m_idMeshes = self:AddPanel(self.m_pTabMeshes, pMeshes)
-	pMeshes:SetAutoAlignToParent(true)
+	pMeshes:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabAttachments = pTabPanel:AddTab(locale.get_text("attachments"))
 	local pAttachments = gui.create("model_editor_attachments", self.m_pTabAttachments)
 	self.m_idAttachments = self:AddPanel(self.m_pTabAttachments, pAttachments)
-	pAttachments:SetAutoAlignToParent(true)
+	pAttachments:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabBlendControllers = pTabPanel:AddTab(locale.get_text("blendcontrollers"))
 	local pBlendControllers = gui.create("model_editor_blend_controllers", self.m_pTabBlendControllers)
 	self.m_idBlendControllers = self:AddPanel(self.m_pTabBlendControllers, pBlendControllers)
-	pBlendControllers:SetAutoAlignToParent(true)
+	pBlendControllers:SetAlignment(gui.ALIGNMENT_FILL)
 	pBlendControllers:AddCallback("OnBlendControllerChanged", function(pBlendControllers, blendController, value)
 		if self:IsValid() == false then
 			return
@@ -332,33 +332,33 @@ function gui.WIModelEditor:OnInitialize()
 	--local pBodygroups = gui.create("model_editor_hitboxes",self.m_pTabBodygroups)
 	--self.m_pBodygroups = pBodygroups
 	--pBodygroups:SetEditor(self)
-	--pBodygroups:SetAutoAlignToParent(true)
+	--pBodygroups:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabSkins = pTabPanel:AddTab(locale.get_text("skins"))
 	--local pTabSkins = gui.create("model_editor_hitboxes",self.m_pTabSkins)
 	--self.m_pTabSkins = pTabSkins
 	--pTabSkins:SetEditor(self)
-	--pTabSkins:SetAutoAlignToParent(true)
+	--pTabSkins:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabPhysics = pTabPanel:AddTab(locale.get_text("physics"))
 	local pPhysics = gui.create("model_editor_physics", self.m_pTabPhysics)
 	self.m_idPhysics = self:AddPanel(self.m_pTabPhysics, pPhysics)
-	pPhysics:SetAutoAlignToParent(true)
+	pPhysics:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabHitboxes = pTabPanel:AddTab(locale.get_text("hitboxes"))
 	local pHitboxes = gui.create("model_editor_hitboxes", self.m_pTabHitboxes)
 	self.m_idHitboxes = self:AddPanel(self.m_pTabHitboxes, pHitboxes)
-	pHitboxes:SetAutoAlignToParent(true)
+	pHitboxes:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_TabFlexes = pTabPanel:AddTab(locale.get_text("flexes"))
 	local pFlexes = gui.create("model_editor_flexes", self.m_TabFlexes)
 	self.m_idFlexes = self:AddPanel(self.m_TabFlexes, pFlexes)
-	pFlexes:SetAutoAlignToParent(true)
+	pFlexes:SetAlignment(gui.ALIGNMENT_FILL)
 
 	self.m_pTabTextures = pTabPanel:AddTab(locale.get_text("textures"))
 	local pTextures = gui.create("model_editor_textures", self.m_pTabTextures)
 	self.m_idTextures = self:AddPanel(self.m_pTabTextures, pTextures)
-	pTextures:SetAutoAlignToParent(true)
+	pTextures:SetAlignment(gui.ALIGNMENT_FILL)
 
 	pTabPanel:Update()
 

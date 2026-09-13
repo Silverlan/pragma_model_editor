@@ -22,13 +22,13 @@ function ModelDialog:OnInitialize()
 	local title = gui.create("WIText", titleBar)
 	title:SetColor(Color.Black)
 	title:SetText(gui.Loc("mde_select_model"))
-	title:SetAutoCenterToParentY(true)
+	title:SetVerticalAlignment(gui.ALIGNMENT_CENTER)
 	title:SetX(10)
 
 	local x = 12
 	local y = 60
 	local contents = gui.create("hbox", self, x, y, self:GetWidth() - x * 2, self:GetHeight() - y * 2, 0, 0, 1, 1)
-	contents:SetAutoFillContents(true)
+	-- contents:SetAutoFillContents(true)
 	self.m_contents = contents
 
 	local mdlCatalog = gui.create("pfm_model_catalog", contents)
