@@ -13,7 +13,7 @@ function gui.WIModelEditorAttachments:OnInitialize()
 
 	local pAttachments = gui.create("WITable", self)
 	pAttachments:SetHeight(186)
-	pAttachments:SetAutoAlignToParent(true, false)
+	pAttachments:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
 	pAttachments:SetScrollable(true)
 	pAttachments:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pAttachments:SetRowHeight(20)

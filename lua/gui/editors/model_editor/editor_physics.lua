@@ -18,7 +18,7 @@ function gui.WIModelEditorPhysics:OnInitialize()
 	self.m_tPhysBuffers = {}
 	local pPhysics = gui.create("WITable", self)
 	pPhysics:SetHeight(186)
-	pPhysics:SetAutoAlignToParent(true, false)
+	pPhysics:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
 	pPhysics:SetScrollable(true)
 	pPhysics:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
 	pPhysics:SetRowHeight(20)

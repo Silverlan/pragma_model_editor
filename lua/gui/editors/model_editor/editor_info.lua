@@ -7,7 +7,7 @@ function gui.WIModelEditorInfo:__init()
 	gui.Base.__init(self)
 end
 function gui.WIModelEditorInfo:AddOption(name, identifier)
-	local optionBox = gui.create("hbox", self.m_optionsBox)
+	local optionBox = gui.create_hbox(self.m_optionsBox)
 
 	local pCbOption = gui.create("WICheckbox", optionBox)
 	pCbOption:AddCallback("OnChange", function(pCb, b)
@@ -17,8 +17,6 @@ function gui.WIModelEditorInfo:AddOption(name, identifier)
 		end
 		self:CallCallbacks("OnOptionChanged", identifier, pCb, b)
 	end)
-
-	gui.create("WIBase", optionBox, 0, 0, 5, 1) -- gap
 
 	local pLb = gui.create("WIText", optionBox)
 	pLb:SetText(name)
@@ -31,8 +29,10 @@ function gui.WIModelEditorInfo:OnInitialize()
 
 	self:SetSize(600, 300)
 
-	self.m_infoBox = gui.create("vbox", self, 20, 24)
-	self.m_optionsBox = gui.create("vbox", self, self:GetWidth() - 200, 24)
+	self.m_infoBox = gui.create_vbox(self)
+		:SetPos(20, 24)
+	self.m_optionsBox = gui.create_vbox(self)
+		:SetPos(self:GetWidth() - 200, 24)
 	self.m_tInfos = {}
 	self.m_tOptions = {}
 
@@ -56,7 +56,7 @@ function gui.WIModelEditorInfo:OnInitialize()
 	pOpt:SetChecked(true)
 
 	-- LOD Level
-	local lodBox = gui.create("hbox", self.m_optionsBox)
+	local lodBox = gui.create_hbox(self.m_optionsBox)
 	local lb = gui.create_label(locale.get_text("mde_lod_level"), lodBox)
 	local dm = gui.create("WIDropDownMenu", lodBox)
 	dm:SetSize(140, 20)
@@ -75,7 +75,7 @@ function gui.WIModelEditorInfo:OnInitialize()
 	table.insert(self.m_tOptions, { dm, lb })
 
 	-- Rotate model
-	local rotateBox = gui.create("hbox", self.m_optionsBox)
+	local rotateBox = gui.create_hbox(self.m_optionsBox)
 	local te = gui.create("WITextEntry", rotateBox)
 	te:SetSize(140, 20)
 	te:SetText("0 0 0")

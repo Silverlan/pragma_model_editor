@@ -19,7 +19,7 @@ function gui.WIModelEditorSkeleton:OnInitialize()
 	self.m_shaderWeights = shader.get("mde_vertex_weights")
 
 	local scrollContainer = gui.create("WIScrollContainer", self)
-	scrollContainer:SetAutoAlignToParent(true)
+	scrollContainer:SetAlignment(gui.ALIGNMENT_FILL)
 
 	local pBones = gui.create("pfm_tree_view", scrollContainer)
 	pBones:SetX(MARGIN_OFFSET)
