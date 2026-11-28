@@ -148,18 +148,10 @@ function gui.WIModelEditor:OnInitialize()
 		pContext:Update()
 	end)
 
-	self.m_container = gui.create(
-		"vbox",
-		self,
-		0,
-		self.m_menuBar:GetBottom(),
-		self:GetWidth(),
-		self:GetHeight() - self.m_menuBar:GetBottom(),
-		0,
-		0,
-		1,
-		1
-	)
+	self.m_container = gui.create_vbox(self)
+		:SetPos(0, self.m_menuBar:GetBottom())
+		:SetSize(self:GetWidth(), self:GetHeight() - self.m_menuBar:GetBottom())
+		:SetAnchor(0, 0, 1, 1)
 	-- self.m_container:SetAutoFillContents(true)
 
 	local mdlViewContainer = gui.create("aspect_ratio", self.m_container)

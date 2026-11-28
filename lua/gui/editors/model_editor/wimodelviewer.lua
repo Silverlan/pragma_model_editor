@@ -91,7 +91,9 @@ function ModelViewer:OnInitialize()
 	self.m_dsColorVertices = util.DataStream()
 	self.m_dsColorVertices:WriteVector4(Color.Red:ToVector4())
 
-	self.m_container = gui.create("vbox", self, 0, 0, self:GetWidth(), self:GetHeight(), 0, 0, 1, 1)
+	self.m_container = gui.create_vbox(self)
+		:SetSize(self:GetWidth(), self:GetHeight())
+		:SetAnchor(0, 0, 1, 1)
 	-- self.m_container:SetAutoFillContents(true)
 
 	local mdlViewContainer = gui.create("aspect_ratio", self.m_container)
