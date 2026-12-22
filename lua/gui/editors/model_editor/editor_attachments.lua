@@ -10,136 +10,42 @@ function gui.WIModelEditorAttachments:__init()
 end
 function gui.WIModelEditorAttachments:OnInitialize()
 	gui.Base.OnInitialize(self)
+	self:AddStyleClass("model-editor")
+	self.m_offset = Vector()
+	self.m_angles = EulerAngles()
 
-	local pAttachments = gui.create("WITable", self)
-	pAttachments:SetHeight(186)
-	pAttachments:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pAttachments:SetScrollable(true)
-	pAttachments:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pAttachments:SetRowHeight(20)
-	local pHeader = pAttachments:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("id"))
-	pHeader:SetValue(1, locale.get_text("name"))
-	pHeader:SetValue(2, locale.get_text("bone"))
-	pHeader:SetValue(3, locale.get_text("angles"))
-	pHeader:SetValue(4, locale.get_text("offset"))
-	self.m_pAttachments = pAttachments
+	local scroll, content = self:CreateScrollContent(self)
 
-	local lbName = gui.create("WIText", self)
-	lbName:SetText(locale.get_text("name") .. ":")
-	self.m_lbName = lbName
+	local list = gui.create("WITable", content):AddStyleClass("model-editor__table")
+	list:SetScrollable(true)
+	list:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
+	list:SetColumnWidth(0, 48)
+	local header = list:AddHeaderRow()
+	header:SetValue(0, locale.get_text("id"))
+	header:SetValue(1, locale.get_text("name"))
+	header:SetValue(2, locale.get_text("bone"))
+	self.m_pAttachments = list
 
-	local teName = gui.create("WITextEntry", self)
-	teName:SetSize(140, 20)
-	self.m_teName = teName
-
-	local lbBone = gui.create("WIText", self)
-	lbBone:SetText(locale.get_text("bone") .. ":")
-	self.m_lbBone = lbBone
-
-	local teBone = gui.create("WITextEntry", self)
-	teBone:SetSize(140, 20)
-	self.m_teBone = teBone
-
-	local lbOffset = gui.create("WIText", self)
-	lbOffset:SetText(locale.get_text("offset") .. ":")
-	self.m_lbOffset = lbOffset
-
-	local teOffset = gui.create("WITextEntry", self)
-	teOffset:SetSize(240, 20)
-	self.m_teOffset = teOffset
-
-	local lbAngles = gui.create("WIText", self)
-	lbAngles:SetText(locale.get_text("angles") .. ":")
-	self.m_lbAngles = lbAngles
-
-	local teAngles = gui.create("WITextEntry", self)
-	teAngles:SetSize(240, 20)
-	self.m_teAngles = teAngles
-
-	local pButtonAdd = gui.create("WIButton", self)
-	pButtonAdd:SetText(locale.get_text("mde_add_attachment"))
-	pButtonAdd:SizeToContents()
-	pButtonAdd:AddCallback("OnPressed", function(pButtonAdd)
-		if self:IsValid() == false then
-			return
-		end
-		local pEditor = self:GetEditor()
-		if util.is_valid(pEditor) == false then
-			return
-		end
-		local mdl = pEditor:GetModel()
-		if util.is_valid(mdl) == false then
-			return
-		end
-		mdl:AddAttachment(
-			teName:GetText(),
-			teBone:GetText(),
-			vector.create_from_string(teOffset:GetText()),
-			angle.create_from_string(teAngles:GetText())
-		)
-		self:SetModel(mdl)
+	local controls = self:CreateControls(content)
+	self.m_ctrlName = self:AddText(controls, locale.get_text("name"), "name")
+	self.m_ctrlBone = self:AddDropDown(controls, locale.get_text("bone"), "bone", function() end)
+	self.m_ctrlOffset = self:AddVector(controls, locale.get_text("offset"), "offset", udm.TYPE_VECTOR3, function(val)
+		if not self.m_bSyncing then self.m_offset = val end
 	end)
-	self.m_pButtonAdd = pButtonAdd
-
-	local pRemove = gui.create("WIButton", self)
-	pRemove:SetText(locale.get_text("mde_remove_attachment"))
-	pRemove:SizeToContents()
-	pRemove:AddCallback("OnPressed", function(pRemove)
-		if self:IsValid() == false then
-			return
-		end
-		local pEditor = self:GetEditor()
-		if util.is_valid(pEditor) == false then
-			return
-		end
-		local mdl = pEditor:GetModel()
-		if util.is_valid(mdl) == false then
-			return
-		end
-		local pRow = self.m_pAttachments:GetFirstSelectedRow()
-		if pRow == nil then
-			return
-		end
-		local attId = pRow:GetValue(0)
-		mdl:RemoveAttachment(tonumber(attId))
-		self:SetModel(mdl)
+	self.m_ctrlAngles = self:AddVector(controls, locale.get_text("angles"), "angles", udm.TYPE_EULER_ANGLES, function(val)
+		if not self.m_bSyncing then self.m_angles = val end
 	end)
-	self.m_pRemove = pRemove
 
-	local pEdit = gui.create("WIButton", self)
-	pEdit:SetText(locale.get_text("mde_edit_attachment"))
-	pEdit:SizeToContents()
-	pEdit:AddCallback("OnPressed", function(pEdit)
-		if self:IsValid() == false then
-			return
-		end
-		local pEditor = self:GetEditor()
-		if util.is_valid(pEditor) == false then
-			return
-		end
-		local mdl = pEditor:GetModel()
-		if util.is_valid(mdl) == false then
-			return
-		end
-		local pRow = self.m_pAttachments:GetFirstSelectedRow()
-		if pRow == nil then
-			return
-		end
-		local attId = pRow:GetValue(0)
-		mdl:SetAttachmentData(tonumber(attId), {
-			angles = angle.create_from_string(teAngles:GetText()),
-			offset = vector.create_from_string(teOffset:GetText()),
-			name = teName:GetText(),
-			bone = teBone:GetText(),
-		})
-		self:SetModel(mdl)
-		local pRow = self.m_pAttachments:GetRow(tonumber(attId))
-		if pRow ~= nil then
-			pRow:Select()
-		end
-	end)
-	self.m_pEdit = pEdit
+	local row = gui.create_hbox(content):AddStyleClass("model-editor__button-row")
+	local btAdd = gui.create("WIButton", row)
+	btAdd:SetText(locale.get_text("mde_add_attachment"))
+	btAdd:AddCallback("OnPressed", function() self:AddAttachment() end)
+	local btEdit = gui.create("WIButton", row)
+	btEdit:SetText(locale.get_text("mde_edit_attachment"))
+	btEdit:AddCallback("OnPressed", function() self:ApplyAttachment() end)
+	local btRemove = gui.create("WIButton", row)
+	btRemove:SetText(locale.get_text("mde_remove_attachment"))
+	btRemove:AddCallback("OnPressed", function() self:RemoveAttachment() end)
 end
 function gui.WIModelEditorAttachments:Render(drawCmd, cam)
 	local pEditor = self:GetEditor()
@@ -158,80 +64,97 @@ function gui.WIModelEditorAttachments:Render(drawCmd, cam)
 	m:Scale(Vector(10.0, 10.0, 10.0))
 	pEditor:DrawAxis(m)
 end
-function gui.WIModelEditorAttachments:SetModel(mdl)
-	self.m_attachment = nil
-	local pAttachments = self.m_pAttachments
-	if util.is_valid(pAttachments) == false then
+function gui.WIModelEditorAttachments:GetCurrentModel()
+	local pEditor = self:GetEditor()
+	local mdl = util.is_valid(pEditor) and pEditor:GetModel() or nil
+	return util.is_valid(mdl) and mdl or nil
+end
+function gui.WIModelEditorAttachments:AddAttachment()
+	local mdl = self:GetCurrentModel()
+	if mdl == nil then
 		return
 	end
-	pAttachments:Clear()
-
+	mdl:AddAttachment(self.m_ctrlName:GetText(), self.m_ctrlBone:GetText(), self.m_offset, self.m_angles)
+	self:SetModel(mdl)
+end
+function gui.WIModelEditorAttachments:ApplyAttachment()
+	local mdl = self:GetCurrentModel()
+	local pRow = self.m_pAttachments:GetFirstSelectedRow()
+	if mdl == nil or pRow == nil then
+		return
+	end
+	local attId = tonumber(pRow:GetValue(0))
+	mdl:SetAttachmentData(attId, {
+		name = self.m_ctrlName:GetText(),
+		bone = self.m_ctrlBone:GetText(),
+		offset = self.m_offset,
+		angles = self.m_angles,
+	})
+	self:SetModel(mdl)
+	local pNewRow = self.m_pAttachments:GetRow(attId)
+	if pNewRow ~= nil then
+		pNewRow:Select()
+	end
+end
+function gui.WIModelEditorAttachments:RemoveAttachment()
+	local mdl = self:GetCurrentModel()
+	local pRow = self.m_pAttachments:GetFirstSelectedRow()
+	if mdl == nil or pRow == nil then
+		return
+	end
+	mdl:RemoveAttachment(tonumber(pRow:GetValue(0)))
+	self:SetModel(mdl)
+end
+function gui.WIModelEditorAttachments:SetForm(name, bone, offset, angles)
+	self.m_bSyncing = true
+	self.m_offset, self.m_angles = offset, angles
+	self.m_ctrlName:SetText(name)
+	self.m_ctrlBone:SelectOption(bone)
+	self.m_ctrlOffset:SetValue(offset)
+	self.m_ctrlAngles:SetValue(angles)
+	self.m_bSyncing = false
+end
+function gui.WIModelEditorAttachments:SetModel(mdl)
+	self.m_attachment = nil
+	local list = self.m_pAttachments
+	if util.is_valid(list) == false then
+		return
+	end
+	list:Clear()
+	local dd = self.m_ctrlBone
+	if util.is_valid(dd) then
+		dd:ClearOptions()
+	end
 	if util.is_valid(mdl) == false then
 		return
 	end
-	local attachments = mdl:GetAttachments()
+
 	local skeleton = mdl:GetSkeleton()
-	for attId, att in ipairs(attachments) do
-		local pRow = pAttachments:AddRow()
+	if util.is_valid(dd) then
+		for i = 0, mdl:GetBoneCount() - 1 do
+			local bone = skeleton:GetBone(i)
+			if bone ~= nil then
+				dd:AddOption(bone:GetName())
+				dd:SetOptionValue(dd:GetOptionCount() - 1, bone:GetName())
+			end
+		end
+	end
+
+	for attId, att in ipairs(mdl:GetAttachments()) do
+		local pRow = list:AddRow()
 		local bone = skeleton:GetBone(att.bone)
 		local boneName = (bone ~= nil) and bone:GetName() or tostring(att.bone)
 		pRow:SetValue(0, tostring(attId - 1))
 		pRow:SetValue(1, att.name)
 		pRow:SetValue(2, boneName)
-		pRow:SetValue(3, tostring(att.angles))
-		pRow:SetValue(4, tostring(att.offset))
-		pRow:AddCallback("OnSelected", function(pRow)
+		pRow:AddCallback("OnSelected", function()
 			if self:IsValid() == false then
 				return
 			end
 			self:GetEditor():ScheduleEntityForRendering()
 			self.m_attachment = attId - 1
-			self.m_teName:SetText(att.name)
-			self.m_teBone:SetText(boneName)
-			self.m_teOffset:SetText(tostring(att.offset))
-			self.m_teAngles:SetText(tostring(att.angles))
+			self:SetForm(att.name, boneName, att.offset, att.angles)
 		end)
 	end
-end
-function gui.WIModelEditorAttachments:OnSizeChanged(w, h, ...)
-	gui.Base.OnSizeChanged(self, w, h, ...)
-
-	if util.is_valid(self.m_pAttachments) == false then
-		return
-	end
-	local yOffset = self.m_pAttachments:GetY() + self.m_pAttachments:GetHeight()
-	local x = MARGIN_OFFSET
-	local y = yOffset + MARGIN_OFFSET
-
-	self.m_lbName:ApplyPos(x, y)
-	x = x + self.m_lbName:GetWidth() + 2
-	self.m_teName:ApplyPos(x, y)
-	x = x + self.m_teName:GetWidth() + MARGIN_OFFSET
-
-	self.m_lbBone:ApplyPos(x, y)
-	x = x + self.m_lbBone:GetWidth() + 2
-	self.m_teBone:ApplyPos(x, y)
-	x = x + self.m_teBone:GetWidth() + MARGIN_OFFSET
-
-	self.m_lbOffset:ApplyPos(x, y)
-	x = x + self.m_lbOffset:GetWidth() + 2
-	self.m_teOffset:ApplyPos(x, y)
-	x = x + self.m_teOffset:GetWidth() + MARGIN_OFFSET
-
-	self.m_lbAngles:ApplyPos(x, y)
-	x = x + self.m_lbAngles:GetWidth() + 2
-	self.m_teAngles:ApplyPos(x, y)
-	x = x + self.m_teAngles:GetWidth() + MARGIN_OFFSET
-
-	y = y + self.m_lbName:GetHeight() + MARGIN_OFFSET
-	x = MARGIN_OFFSET
-	self.m_pButtonAdd:ApplyPos(x, y)
-	x = x + self.m_pButtonAdd:GetWidth() + 4
-
-	self.m_pRemove:ApplyPos(x, y)
-	x = x + self.m_pRemove:GetWidth() + 4
-
-	self.m_pEdit:ApplyPos(x, y)
-	x = x + self.m_pEdit:GetWidth() + 4
 end
 gui.register("model_editor_attachments", gui.WIModelEditorAttachments)

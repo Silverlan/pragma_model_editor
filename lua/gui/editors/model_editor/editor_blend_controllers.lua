@@ -2,7 +2,14 @@
 -- SPDX-License-Identifier: MIT
 
 util.register_class("gui.WIModelEditorBlendControllers", gui.Base, gui.WIModelEditorPanel)
-local MARGIN_OFFSET = 20
+
+local COLUMNS = {
+	{ text = "name" },
+	{ text = "min", width = 60, right = true },
+	{ text = "max", width = 60, right = true },
+	{ text = "loop", width = 60 },
+	{ text = "current_value", width = 90, right = true },
+}
 
 function gui.WIModelEditorBlendControllers:__init()
 	gui.Base.__init(self)
@@ -10,79 +17,36 @@ function gui.WIModelEditorBlendControllers:__init()
 end
 function gui.WIModelEditorBlendControllers:OnInitialize()
 	gui.Base.OnInitialize(self)
-
+	self:AddStyleClass("model-editor")
 	self.m_activeBlendController = ""
-	local pBlendControllers = gui.create("WITable", self)
-	pBlendControllers:SetHeight(186)
-	pBlendControllers:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pBlendControllers:SetScrollable(true)
-	pBlendControllers:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pBlendControllers:SetRowHeight(20)
-	local pHeader = pBlendControllers:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("name"))
-	pHeader:SetValue(1, locale.get_text("min"))
-	pHeader:SetValue(2, locale.get_text("max"))
-	pHeader:SetValue(3, locale.get_text("loop"))
-	pHeader:SetValue(4, locale.get_text("current_value"))
-	self.m_pBlendControllers = pBlendControllers
 
-	local pLbActiveController = gui.create("WIText", self)
-	pLbActiveController:SetText(locale.get_text("active_blend_controller") .. ":")
-	self.m_pLbActiveController = pLbActiveController
+	local scroll, content = self:CreateScrollContent(self)
+	self.m_pBlendControllers = self:CreateTable(content, COLUMNS, "model-editor__table")
 
-	local pLbCurrentValue = gui.create("WIText", self)
-	pLbCurrentValue:SetText(locale.get_text("current_value") .. ": ")
-	self.m_pLbCurrentValue = pLbCurrentValue
-
-	local pSlider = gui.create("WISlider", self)
-	pSlider:SetSize(256, 16)
-	pSlider:AddCallback("TranslateValue", function(pSlider, val)
-		return val
-	end)
-	pSlider:AddCallback("OnChange", function(pSlider, progress, value)
+	-- Slider for the selected controller
+	local controls = self:CreateControls(content)
+	self.m_pSlider = self:AddSliderRow(controls, locale.get_text("current_value"), "value", 0, 1, 0, function(pSlider, value)
 		if self:IsValid() == false or #self.m_activeBlendController == 0 then
 			return
 		end
 		self:CallCallbacks("OnBlendControllerChanged", self.m_activeBlendController, value)
-		if util.is_valid(pBlendControllers) == false then
-			return
+		local pRow = self.m_pBlendControllers:GetFirstSelectedRow()
+		if util.is_valid(pRow) then
+			self:SetRowValue(pRow, 4, string.format("%.2f", value))
 		end
-		local pRow = pBlendControllers:GetFirstSelectedRow()
-		if util.is_valid(pRow) == false then
-			return
-		end
-		pRow:SetValue(4, tostring(value))
 	end)
-	self.m_pSlider = pSlider
+	self.m_controls = controls
 
-	local pButtonReset = gui.create("WIButton", self)
-	pButtonReset:SetText(locale.get_text("reset"))
-	pButtonReset:SizeToContents()
-	pButtonReset:AddCallback("OnPressed", function(pButtonReset)
-		if self:IsValid() == false then
-			return
-		end
-		self:Reset()
-	end)
-	self.m_pButtonReset = pButtonReset
+	local row = gui.create_hbox(content):AddStyleClass("model-editor__button-row")
+	local btReset = gui.create("WIButton", row)
+	btReset:SetText(locale.get_text("reset"))
+	btReset:AddCallback("OnPressed", function() self:Reset() end)
 
 	self:ShowControls(false)
 end
-function gui.WIModelEditorBlendControllers:Render(drawCmd, cam)
-	local pEditor = self:GetEditor()
-	if util.is_valid(pEditor) == false then
-		return
-	end
-end
 function gui.WIModelEditorBlendControllers:ShowControls(b)
-	if util.is_valid(self.m_pLbActiveController) == true then
-		self.m_pLbActiveController:SetVisible(b)
-	end
-	if util.is_valid(self.m_pLbCurrentValue) == true then
-		self.m_pLbCurrentValue:SetVisible(b)
-	end
-	if util.is_valid(self.m_pSlider) == true then
-		self.m_pSlider:SetVisible(b)
+	if util.is_valid(self.m_controls) then
+		self.m_controls:SetVisible(b)
 	end
 end
 function gui.WIModelEditorBlendControllers:Reset()
@@ -98,7 +62,7 @@ function gui.WIModelEditorBlendControllers:Reset()
 		return
 	end
 	for _, pRow in ipairs(self.m_pBlendControllers:GetRows()) do
-		pRow:SetValue(4, "0.0")
+		self:SetRowValue(pRow, 4, "0.00")
 	end
 end
 function gui.WIModelEditorBlendControllers:SetActiveBlendController(bc)
@@ -117,11 +81,6 @@ function gui.WIModelEditorBlendControllers:SetActiveBlendController(bc)
 				self:ShowControls(true)
 				self.m_pSlider:SetRange(blendController.min, blendController.max)
 				self.m_pSlider:SetValue(tonumber(pRow:GetValue(4)))
-				if util.is_valid(self.m_pLbActiveController) == true then
-					self.m_pLbActiveController:SetText(
-						locale.get_text("active_blend_controller") .. ": " .. blendController.name
-					)
-				end
 				return
 			end
 		end
@@ -135,13 +94,21 @@ function gui.WIModelEditorBlendControllers:SetModel(mdl)
 		return
 	end
 	pBlendControllers:Clear()
+	self.m_activeBlendController = ""
+	self:ShowControls(false)
 
 	if util.is_valid(mdl) == false then
 		return
 	end
 	local blendControllers = mdl:GetBlendControllers()
 	for _, blendController in ipairs(blendControllers) do
-		local pRow = pBlendControllers:AddRow()
+		local pRow = self:AddTableRow(pBlendControllers, COLUMNS, {
+			blendController.name,
+			tostring(blendController.min),
+			tostring(blendController.max),
+			(blendController.loop == true) and locale.get_text("yes") or locale.get_text("no"),
+			"0.00",
+		})
 		pRow:AddCallback("OnSelected", function(pRow)
 			if self:IsValid() == false then
 				return
@@ -156,36 +123,6 @@ function gui.WIModelEditorBlendControllers:SetModel(mdl)
 			end
 			self:SetActiveBlendController(pText:GetText())
 		end)
-		pRow:SetValue(0, blendController.name)
-		pRow:SetValue(1, tostring(blendController.min))
-		pRow:SetValue(2, tostring(blendController.max))
-		pRow:SetValue(3, (blendController.loop == true) and locale.get_text("yes") or locale.get_text("no"))
-		pRow:SetValue(4, "0.0")
 	end
-end
-function gui.WIModelEditorBlendControllers:OnSizeChanged(w, h, ...)
-	gui.Base.OnSizeChanged(self, w, h, ...)
-
-	if util.is_valid(self.m_pBlendControllers) == false then
-		return
-	end
-	local yOffset = self.m_pBlendControllers:GetY() + self.m_pBlendControllers:GetHeight()
-	local x = MARGIN_OFFSET
-	local y = yOffset
-	if util.is_valid(self.m_pLbActiveController) == true then
-		self.m_pLbActiveController:ApplyPos(MARGIN_OFFSET, y + MARGIN_OFFSET)
-		y = self.m_pLbActiveController:GetY() + self.m_pLbActiveController:GetHeight()
-	end
-	if util.is_valid(self.m_pLbCurrentValue) == true then
-		self.m_pLbCurrentValue:ApplyPos(MARGIN_OFFSET, y)
-		x = self.m_pLbCurrentValue:GetX() + self.m_pLbCurrentValue:GetWidth()
-	end
-	if util.is_valid(self.m_pSlider) == true then
-		self.m_pSlider:ApplyPos(x, y)
-	end
-	if util.is_valid(self.m_pButtonReset) == false then
-		return
-	end
-	self.m_pButtonReset:ApplyPos(w - self.m_pButtonReset:GetWidth() - MARGIN_OFFSET, yOffset + MARGIN_OFFSET)
 end
 gui.register("model_editor_blend_controllers", gui.WIModelEditorBlendControllers)

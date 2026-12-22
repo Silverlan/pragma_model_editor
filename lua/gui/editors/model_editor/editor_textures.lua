@@ -3,100 +3,60 @@
 
 util.register_class("gui.WIModelEditorTextures", gui.Base, gui.WIModelEditorPanel)
 
+local TEXTURE_COLUMNS = { { text = "id", width = 48 }, { text = "texture" }, { text = "material" } }
+local PATH_COLUMNS = { { text = "id", width = 48 }, { text = "path" } }
+
 function gui.WIModelEditorTextures:__init()
 	gui.Base.__init(self)
 	gui.WIModelEditorPanel.__init(self)
 end
 function gui.WIModelEditorTextures:OnInitialize()
 	gui.Base.OnInitialize(self)
-
+	self:AddStyleClass("model-editor")
 	self.m_selectedTexture = ""
 	self.m_shader = shader.get("mde_flat_animated")
 
-	local pContainer = gui.create("WIGridPanel", self)
-	pContainer:SetAlignment(gui.ALIGNMENT_FILL)
-	self.m_pContainer = pContainer
+	local tabs = gui.create("tabbed_panel", self)
+	tabs:SetAlignment(gui.ALIGNMENT_FILL)
+	tabs:AddStyleClass("tabbed-panel--secondary")
 
-	local pLbMatPaths = gui.create("WIText")
-	pLbMatPaths:SetText(locale.get_text("mde_material_paths") .. ":")
-	pContainer:AddItem(pLbMatPaths, 0, 0)
-
-	local pPaths = gui.create("WITable")
-	pPaths:SetScrollable(true)
-	pPaths:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pPaths:SetRowHeight(20)
-
-	local pHeaderPaths = pPaths:AddHeaderRow()
-	pHeaderPaths:SetValue(0, locale.get_text("id"))
-	pHeaderPaths:SetValue(1, locale.get_text("path"))
-	pHeaderPaths:SetValue(2, locale.get_text("action"))
-
-	self.m_pTexturePaths = pPaths
-	pContainer:AddItem(pPaths, 1, 0)
-
-	local pLbTextures = gui.create("WIText")
-	pLbTextures:SetText(locale.get_text("textures") .. ":")
-	pContainer:AddItem(pLbTextures, 2, 0)
-
-	local pTextures = gui.create("WITable")
-	pTextures:SetScrollable(true)
-	pTextures:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pTextures:SetRowHeight(20)
+	-- Textures
+	local texContent = gui.create_vbox(tabs:AddTab(locale.get_text("textures"))):AddStyleClass("model-editor__content")
+	local pTextures = self:CreateTable(texContent, TEXTURE_COLUMNS)
 	pTextures:SetMouseInputEnabled(true)
-	pTextures:AddCallback("OnMouseEvent", function(pTextures, button, action, mods)
-		if self:IsValid() == false then
-			return
-		end
-		if button == input.MOUSE_BUTTON_RIGHT and action == input.STATE_PRESS then
+	pTextures:AddCallback("OnMouseEvent", function(el, button, action, mods)
+		if self:IsValid() and button == input.MOUSE_BUTTON_RIGHT and action == input.STATE_PRESS then
 			local menu = gui.open_context_menu()
-			menu:AddItem(locale.get_text("mde_add_texture"), function(pItem)
-				local pDialog = gui.create_file_open_dialog(function(pDialog, fName)
-					if self:IsValid() == false or util.is_valid(self.m_model) == false then
-						return
-					end
-					fName = fName:sub(11) -- Path without "materials/"
-					self.m_model:AddTexturePath(file.get_file_path(fName))
-					self.m_model:AddMaterial(0, file.get_file_name(fName))
-					self.m_model:LoadMaterials()
-					self:SetModel(self.m_model)
-				end)
-				pDialog:SetRootPath("materials/")
-				pDialog:SetExtensions({ "wmi", "vmt" })
-				pDialog:Update()
-			end)
-			menu:AddItem(locale.get_text("mde_remove_selected"), function(pItem)
-				local pSelected = pTextures:GetFirstSelectedRow()
-				if util.is_valid(pSelected) == false then
-					return
-				end
-				local texName = pSelected:GetValue(0)
-
-				-- TODO Get Name
-			end)
-			menu:AddItem(locale.get_text("clear"), function(pItem) end)
+			menu:AddItem(locale.get_text("mde_add_texture"), function() self:AddTexture() end)
+			menu:AddItem(locale.get_text("mde_remove_selected"), function() self:RemoveSelectedTexture() end)
 			menu:Update()
 		end
 	end)
-
-	local pHeader = pTextures:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("id"))
-	pHeader:SetValue(1, locale.get_text("texture"))
-	pHeader:SetValue(2, locale.get_text("material"))
-	pHeader:SetValue(3, locale.get_text("action"))
-
 	self.m_pTextures = pTextures
-	pContainer:AddItem(pTextures, 3, 0)
 
-	local pRefresh = gui.create("WIButton")
-	pRefresh:SetText(locale.get_text("refresh"))
-	pRefresh:AddCallback("OnPressed", function(pButton)
-		if self:IsValid() == false or util.is_valid(self.m_model) == false then
-			return
+	local row = gui.create_hbox(texContent):AddStyleClass("model-editor__button-row")
+	local btAdd = gui.create("WIButton", row)
+	btAdd:SetText(locale.get_text("mde_add_texture"))
+	btAdd:AddCallback("OnPressed", function() self:AddTexture() end)
+	local btRemove = gui.create("WIButton", row)
+	btRemove:SetText(locale.get_text("remove"))
+	btRemove:AddCallback("OnPressed", function() self:RemoveSelectedTexture() end)
+	local btRefresh = gui.create("WIButton", row)
+	btRefresh:SetText(locale.get_text("refresh"))
+	btRefresh:AddCallback("OnPressed", function()
+		if util.is_valid(self.m_model) then
+			self.m_model:LoadMaterials()
+			self:SetModel(self.m_model)
 		end
-		self.m_model:LoadMaterials()
-		self:SetModel(self.m_model)
 	end)
-	pContainer:AddItem(pRefresh, 4, 0)
+
+	-- Material paths
+	local pathContent = gui.create_vbox(tabs:AddTab(locale.get_text("mde_material_paths"))):AddStyleClass("model-editor__content")
+	self.m_pTexturePaths = self:CreateTable(pathContent, PATH_COLUMNS)
+	local pathRow = gui.create_hbox(pathContent):AddStyleClass("model-editor__button-row")
+	local btRemovePath = gui.create("WIButton", pathRow)
+	btRemovePath:SetText(locale.get_text("remove"))
+	btRemovePath:AddCallback("OnPressed", function() self:RemoveSelectedPath() end)
 end
 local hullColor = Color.LawnGreen:Copy()
 hullColor.a = 128
@@ -104,6 +64,38 @@ hullColor = hullColor:ToVector4()
 
 local dsColor = util.DataStream()
 dsColor:WriteVector4(hullColor)
+
+function gui.WIModelEditorTextures:AddTexture()
+	local pDialog = gui.create_file_open_dialog(function(pDialog, fName)
+		if self:IsValid() == false or util.is_valid(self.m_model) == false then
+			return
+		end
+		fName = fName:sub(11) -- Path without "materials/"
+		self.m_model:AddTexturePath(file.get_file_path(fName))
+		self.m_model:AddMaterial(0, file.get_file_name(fName))
+		self.m_model:LoadMaterials()
+		self:SetModel(self.m_model)
+	end)
+	pDialog:SetRootPath("materials/")
+	pDialog:SetExtensions({ "wmi", "vmt" })
+	pDialog:Update()
+end
+function gui.WIModelEditorTextures:RemoveSelectedTexture()
+	local pRow = self.m_pTextures:GetFirstSelectedRow()
+	if util.is_valid(pRow) == false or util.is_valid(self.m_model) == false then
+		return
+	end
+	self.m_model:RemoveTexture(tonumber(pRow:GetValue(0)) - 1)
+	self:SetModel(self.m_model)
+end
+function gui.WIModelEditorTextures:RemoveSelectedPath()
+	local pRow = self.m_pTexturePaths:GetFirstSelectedRow()
+	if util.is_valid(pRow) == false or util.is_valid(self.m_model) == false then
+		return
+	end
+	self.m_model:RemoveTexturePath(tonumber(pRow:GetValue(0)) - 1)
+	self:SetModel(self.m_model)
+end
 
 function gui.WIModelEditorTextures:PrepareRendering(pModelView)
 	if self:GetShowItems() == false then
@@ -144,31 +136,18 @@ function gui.WIModelEditorTextures:SetModel(mdl)
 	if util.is_valid(pPaths) == true then
 		pPaths:Clear()
 		for idx, path in ipairs(mdl:GetMaterialPaths()) do
-			local pRow = pPaths:AddRow()
-			pRow:SetValue(0, tostring(idx))
-			pRow:SetValue(1, path)
-
-			local pButton = gui.create("WIButton")
-			pButton:SetText(locale.get_text("remove"))
-			pButton:AddCallback("OnPressed", function(pButton)
-				if self:IsValid() == false or util.is_valid(mdl) == false or util.is_valid(pPaths) == false then
-					return
-				end
-				mdl:RemoveTexturePath(idx - 1)
-				self:SetModel(mdl)
-			end)
-			pRow:InsertElement(2, pButton)
+			self:AddTableRow(pPaths, PATH_COLUMNS, { tostring(idx), path })
 		end
 	end
 
 	local pTextures = self.m_pTextures
 	if util.is_valid(pTextures) == true then
 		pTextures:Clear()
-
 		local mats = mdl:GetMaterials()
-		local textures = mdl:GetMaterialNames()
-		for idx, tex in ipairs(textures) do
-			local pRow = pTextures:AddRow()
+		for idx, tex in ipairs(mdl:GetMaterialNames()) do
+			local mat = mats[idx]
+			local matName = util.is_valid(mat) and mat:GetName() or locale.get_text("not_found")
+			local pRow = self:AddTableRow(pTextures, TEXTURE_COLUMNS, { tostring(idx), tex, matName })
 			pRow:AddCallback("OnSelected", function(pRow)
 				if self:IsValid() == false then
 					return
@@ -176,39 +155,11 @@ function gui.WIModelEditorTextures:SetModel(mdl)
 				self:GetEditor():ScheduleEntityForRendering()
 				self.m_selectedTexture = pRow:GetValue(2)
 			end)
-			local mat = mats[idx]
-			local matName = locale.get_text("not_found")
-			if util.is_valid(mat) == true then
-				matName = mat:GetName()
-			end
-			pRow:SetValue(0, tostring(idx))
-			pRow:SetValue(1, tex)
-			pRow:SetValue(2, matName)
-
-			local pButton = gui.create("WIButton")
-			pButton:SetText(locale.get_text("remove"))
-			pButton:AddCallback("OnPressed", function(pButton)
-				if self:IsValid() == false or util.is_valid(mdl) == false or util.is_valid(pPaths) == false then
-					return
-				end
-				mdl:RemoveTexture(idx - 1)
-				self:SetModel(mdl)
-			end)
-			pRow:InsertElement(3, pButton)
 		end
 	end
 	local pEditor = self:GetEditor()
 	if util.is_valid(pEditor) == true then
 		pEditor:UpdateModel()
-	end
-end
-function gui.WIModelEditorTextures:OnSizeChanged(w, h, ...)
-	gui.Base.OnSizeChanged(self, w, h, ...)
-	if util.is_valid(self.m_pTextures) == true then
-		self.m_pTextures:ApplySize(w, 128)
-	end
-	if util.is_valid(self.m_pTexturePaths) == true then
-		self.m_pTexturePaths:ApplySize(w, 128)
 	end
 end
 gui.register("model_editor_textures", gui.WIModelEditorTextures)

@@ -9,32 +9,17 @@ include("/gui/pfm/catalogs/model_catalog.lua")
 local ModelDialog = util.register_class("gui.ModelDialog", gui.Base)
 function ModelDialog:OnInitialize()
 	gui.Base.OnInitialize(self)
+	self:AddStyleClass("model-dialog")
 
-	self:SetSize(1210, 781)
+	local content = gui.create_vbox(self):AddStyleClass("model-dialog__content-area")
 
-	local bg = gui.create("WIRect", self, 0, 0, self:GetWidth(), self:GetHeight(), 0, 0, 1, 1)
-	bg:SetColor(Color.DimGray)
-
-	local titleBar = gui.create("WIRect", self, 0, 0, self:GetWidth(), 31, 0, 0, 1, 0)
-	titleBar:SetColor(Color.White)
-	titleBar:AddStyleClass("title_bar")
-
+	local titleBar = gui.create_hbox(content):AddStyleClass("dialog__title-bar")
 	local title = gui.create("WIText", titleBar)
-	title:SetColor(Color.Black)
 	title:SetText(gui.Loc("mde_select_model"))
-	title:SetVerticalAlignment(gui.ALIGNMENT_CENTER)
-	title:SetX(10)
 
-	local x = 12
-	local y = 60
-	local contents = gui.create_hbox(self)
-		:SetPos(x, y)
-		:SetSize(self:GetWidth() - x * 2, self:GetHeight() - y * 2)
-		:SetAnchor(0, 0, 1, 1)
-	-- contents:SetAutoFillContents(true)
-	self.m_contents = contents
+	local body = gui.create_hbox(content):AddStyleClass("model-dialog__body")
 
-	local mdlCatalog = gui.create("pfm_model_catalog", contents)
+	local mdlCatalog = gui.create("pfm_model_catalog", body)
 	local explorer = mdlCatalog:GetExplorer()
 	explorer:AddCallback("OnIconAdded", function(explorer, icon)
 		if icon:IsDirectory() == false then
@@ -55,20 +40,17 @@ function ModelDialog:OnInitialize()
 	end)
 	self.m_pFileList = mdlCatalog
 
-	local resizer = gui.create("resizer", contents)
+	local resizer = gui.create("resizer", body)
+	self.m_mdlViewer = gui.create("model_viewer", body)
 
-	local mdlViewer = gui.create("model_viewer", contents)
-	self.m_mdlViewer = mdlViewer
-
-	local buttonContainer = gui.create_hbox(self)
-	local btOpen = gui.create("WIButton", buttonContainer)
+	local footer = gui.create_hbox(content):AddStyleClass("dialog__footer")
+	local btOpen = gui.create("WIButton", footer):AddStyleClass("dialog__button")
 	btOpen:SetText(locale.get_text("open"))
 	btOpen:AddCallback("OnPressed", function()
 		self:CallCallbacks("OnFileSelected", self:GetModelName())
 		self:Close(gui.DIALOG_RESULT_OK)
 	end)
-
-	local btCancel = gui.create("WIButton", buttonContainer)
+	local btCancel = gui.create("WIButton", footer):AddStyleClass("dialog__button")
 	btCancel:SetText(locale.get_text("cancel"))
 	btCancel:AddCallback("OnPressed", function()
 		if self.m_fResultHandler ~= nil then
@@ -76,11 +58,9 @@ function ModelDialog:OnInitialize()
 		end
 		self:Close(gui.DIALOG_RESULT_CANCELLED)
 	end)
-	buttonContainer:Update()
-	buttonContainer:SetPos(contents:GetRight() - buttonContainer:GetWidth(), contents:GetBottom() + 10)
-	buttonContainer:SetAnchor(1, 1, 1, 1)
 
 	resizer:SetFraction(0.45)
+	self:SetSize(1210, 781)
 end
 function ModelDialog:ImportModel(fileName)
 	local f = file.open(fileName, bit.bor(file.OPEN_MODE_READ, file.OPEN_MODE_BINARY))
@@ -203,9 +183,11 @@ end
 gui.register("model_dialog", ModelDialog)
 
 gui.open_model_dialog = function(resultHandler, parent)
-	return gui.create_dialog(function()
+	local dialog, frame, el = gui.create_dialog(function()
 		local el = gui.create("model_dialog")
 		el:SetResultHandler(resultHandler)
 		return el
-	end, parent)
+	end, parent, nil, nil, Vector2i(1210, 781))
+	frame:GetDragArea():SetHeight(24) -- See ".dialog__title-bar" style class; TODO: Handle this another way
+	return dialog, frame, el
 end

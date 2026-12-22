@@ -5,7 +5,29 @@ include("/shaders/mde/mde_skeleton_depth.lua")
 
 util.register_class("gui.WIModelEditorHitboxes", gui.Base, gui.WIModelEditorPanel)
 
-local MARGIN_OFFSET = 20
+local COLUMNS = {
+	{ text = "id", width = 48 },
+	{ text = "bone" },
+	{ text = "hitgroup" },
+}
+local hitGroupInfo
+local function get_hitgroup_info(hitGroup)
+	hitGroupInfo = hitGroupInfo or {
+		[game.HITGROUP_HEAD] = { "head", Color.Red },
+		[game.HITGROUP_CHEST] = { "chest", Color.Lime },
+		[game.HITGROUP_STOMACH] = { "stomach", Color.Blue },
+		[game.HITGROUP_LEFT_ARM] = { "left_arm", Color.Yellow },
+		[game.HITGROUP_RIGHT_ARM] = { "right_arm", Color.Cyan },
+		[game.HITGROUP_LEFT_LEG] = { "left_leg", Color.Magenta },
+		[game.HITGROUP_RIGHT_LEG] = { "right_leg", Color.OrangeRed },
+		[game.HITGROUP_GEAR] = { "gear", Color.SpringGreen },
+	}
+	local info = hitGroupInfo[hitGroup]
+	if info ~= nil then
+		return locale.get_text(info[1]), info[2]
+	end
+	return locale.get_text("unknown") .. " (" .. hitGroup .. ")", Color.White
+end
 
 function gui.WIModelEditorHitboxes:__init()
 	gui.Base.__init(self)
@@ -13,22 +35,13 @@ function gui.WIModelEditorHitboxes:__init()
 end
 function gui.WIModelEditorHitboxes:OnInitialize()
 	gui.Base.OnInitialize(self)
-
+	self:AddStyleClass("model-editor")
 	self.m_tHitboxOffset = { {}, {} }
 	self.m_shader = shader.get("mde_skeleton_depth")
 	self.m_shaderFlat = nil -- shader.get("mde_flat")
 
-	local pHitboxes = gui.create("WITable", self)
+	local pHitboxes = self:CreateTable(self, COLUMNS)
 	pHitboxes:SetAlignment(gui.ALIGNMENT_FILL)
-	pHitboxes:SetScrollable(true)
-	pHitboxes:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pHitboxes:SetRowHeight(20)
-	local pHeader = pHitboxes:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("id"))
-	pHeader:SetValue(1, locale.get_text("bone"))
-	pHeader:SetValue(2, locale.get_text("hitgroup"))
-	pHeader:SetValue(3, locale.get_text("min"))
-	pHeader:SetValue(4, locale.get_text("max"))
 	self.m_pHitboxes = pHitboxes
 end
 function gui.WIModelEditorHitboxes:SetModel(mdl)
@@ -74,42 +87,17 @@ function gui.WIModelEditorHitboxes:SetModel(mdl)
 		local center = (min + max) / 2.0
 		local bounds = (max - min) / 2.0
 
-		local col = Color.White
-		local hitGroupName = locale.get_text("unknown") .. " (" .. hitGroup .. ")"
-		if hitGroup == game.HITGROUP_HEAD then
-			col = Color.Red
-			hitGroupName = locale.get_text("head")
-		elseif hitGroup == game.HITGROUP_CHEST then
-			col = Color.Lime
-			hitGroupName = locale.get_text("chest")
-		elseif hitGroup == game.HITGROUP_STOMACH then
-			col = Color.Blue
-			hitGroupName = locale.get_text("stomach")
-		elseif hitGroup == game.HITGROUP_LEFT_ARM then
-			col = Color.Yellow
-			hitGroupName = locale.get_text("left_arm")
-		elseif hitGroup == game.HITGROUP_RIGHT_ARM then
-			col = Color.Cyan
-			hitGroupName = locale.get_text("right_arm")
-		elseif hitGroup == game.HITGROUP_LEFT_LEG then
-			col = Color.Magenta
-			hitGroupName = locale.get_text("left_leg")
-		elseif hitGroup == game.HITGROUP_RIGHT_LEG then
-			col = Color.OrangeRed
-			hitGroupName = locale.get_text("right_leg")
-		elseif hitGroup == game.HITGROUP_GEAR then
-			col = Color.SpringGreen
-			hitGroupName = locale.get_text("gear")
-		end
-		col = col:ToVector4()
-
+		local hitGroupName, hitColor = get_hitgroup_info(hitGroup)
 		local bone = skeleton:GetBone(boneId)
 		local pRow = pHitboxes:AddRow()
+		local swatch = gui.create("WIRect")
+		swatch:SetSize(10, 10)
+		swatch:SetColor(hitColor)
+		pRow:InsertElement(2, swatch) -- insert before label
 		pRow:SetValue(0, tostring(hitboxId - 1))
 		pRow:SetValue(1, bone:GetName())
 		pRow:SetValue(2, hitGroupName)
-		pRow:SetValue(3, tostring(min))
-		pRow:SetValue(4, tostring(max))
+		pRow:SetTooltip("min: " .. tostring(min) .. "\nmax: " .. tostring(max))
 		pRow:AddCallback("OnSelected", function(pRow)
 			if self:IsValid() == false then
 				return
@@ -119,6 +107,7 @@ function gui.WIModelEditorHitboxes:SetModel(mdl)
 			self.m_selectedHitbox = selectedHitbox
 		end)
 
+		local col = hitColor:ToVector4()
 		self.m_tHitboxOffset[1][hitboxId - 1] = dsFlatIndices:Tell() / util.SIZEOF_INT
 		self.m_tHitboxOffset[2][hitboxId - 1] = dsIndices:Tell() / util.SIZEOF_INT
 		local pos, rot = refPose:GetBoneTransform(boneId)

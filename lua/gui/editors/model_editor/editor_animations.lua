@@ -4,482 +4,373 @@
 local c = util.register_class("gui.WIModelEditorAnimations", gui.Base, gui.WIModelEditorPanel)
 local MARGIN_OFFSET = 20
 
+local ANIMATION_COLUMNS = { { text = "name" } }
+local EVENT_COLUMNS = {
+	{ text = "frame", width = 60, right = true },
+	{ text = "type" },
+	{ text = "arguments" },
+}
+local BLEND_COLUMNS = {
+	{ text = "animation" },
+	{ text = "mde_transition", width = 90, right = true },
+}
+
+local flagList
+local function get_flags()
+	flagList = flagList or {
+		{ id = "loop", text = "mde_anim_flag_loop", desc = "mde_anim_flag_loop_desc", flag = Animation.FLAG_LOOP },
+		{ id = "no_repeat", text = "mde_anim_flag_no_repeat", desc = "mde_anim_flag_no_repeat_desc", flag = Animation.FLAG_NOREPEAT },
+		{ id = "move_x", text = "mde_anim_flag_move_x", desc = "mde_anim_flag_move_x_desc", flag = Animation.FLAG_MOVEX },
+		{ id = "move_z", text = "mde_anim_flag_move_z", desc = "mde_anim_flag_move_z_desc", flag = Animation.FLAG_MOVEZ },
+		{ id = "autoplay", text = "mde_anim_flag_autoplay", desc = "mde_anim_flag_autoplay_desc", flag = Animation.FLAG_AUTOPLAY },
+		{ id = "gesture", text = "mde_anim_flag_gesture", desc = "mde_anim_flag_gesture_desc", flag = Animation.FLAG_GESTURE },
+	}
+	return flagList
+end
+
 function gui.WIModelEditorAnimations:__init()
 	gui.Base.__init(self)
 	gui.WIModelEditorPanel.__init(self)
 end
-function gui.WIModelEditorAnimations:InitializeEvents(pTabEvents)
-	local pEvents = gui.create("WITable", pTabEvents)
-	pEvents:SetHeight(186)
-	pEvents:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pEvents:SetScrollable(true)
-	pEvents:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pEvents:SetRowHeight(20)
-	self.m_pEvents = pEvents
+function gui.WIModelEditorAnimations:InitializeEvents(pTab)
+	local scroll, content = self:CreateScrollContent(pTab)
+	self.m_pEvents = self:CreateTable(content, EVENT_COLUMNS, "model-editor__table")
 
-	local pContainer = gui.create("WIGridPanel", pTabEvents)
-	self.m_pEventContainer = pContainer
-
-	local pHeader = pEvents:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("frame"))
-	pHeader:SetValue(1, locale.get_text("type"))
-	pHeader:SetValue(2, locale.get_text("arguments"))
-
-	local pGridPanel = gui.create("WIGridPanel")
-	pGridPanel:SetSize(600, 65)
-	pContainer:AddItem(pGridPanel, 0, 0)
-
-	pGridPanel:AddItem(gui.create_label("Frame"), 0, 0) -- TODO: Localization
-	local pFrameSlider = gui.create("WISlider")
-	pFrameSlider:SetSize(140, 16)
-	pFrameSlider:SetRange(0, 100)
-	pFrameSlider:AddCallback("OnChange", function(pSlider, progress, value)
-		if self:IsValid() == false or self.m_pFrameSlider:IsValid() == false then
+	local form = self:CreateControls(content)
+	self.m_eventForm = form
+	self.m_pEventFrameSlider = self:AddSliderRow(form, locale.get_text("frame"), "event_frame", 0, 100, 0, function(pSlider, value)
+		if self:IsValid() == false or util.is_valid(self.m_pFrameSlider) == false then
 			return
 		end
 		self.m_pFrameSlider:SetValue(value)
 	end)
-	self.m_pEventFrameSlider = pFrameSlider
-	pGridPanel:AddItem(pFrameSlider, 0, 1)
+	self.m_pType = self:AddDropDown(form, locale.get_text("type"), "event_type", function() end)
+	if self.m_pType.SetEditable then
+		self.m_pType:SetEditable(true)
+	end
+	local types = {
+		{ "mde_ae_emit_sound", Animation.EVENT_EMITSOUND },
+		{ "mde_ae_left_footstep", Animation.EVENT_FOOTSTEP_LEFT },
+		{ "mde_ae_right_footstep", Animation.EVENT_FOOTSTEP_RIGHT },
+	}
+	for i, t in ipairs(types) do
+		self.m_pType:AddOption(locale.get_text(t[1]))
+		self.m_pType:SetOptionValue(i - 1, tostring(t[2]))
+	end
+	self.m_pArguments = self:AddText(form, locale.get_text("arguments"), "event_arguments")
 
-	pGridPanel:AddItem(gui.create_label("Type"), 1, 0) -- TODO: Localization
-	local pTypes = gui.create("WIDropDownMenu", self)
-	self.m_pType = pTypes
-	pTypes:SetEditable(true)
-	pTypes:AddOption(locale.get_text("mde_ae_emit_sound"))
-	pTypes:AddOption(locale.get_text("mde_ae_left_footstep"))
-	pTypes:AddOption(locale.get_text("mde_ae_right_footstep"))
-	pTypes:SetOptionValue(0, tostring(Animation.EVENT_EMITSOUND))
-	pTypes:SetOptionValue(1, tostring(Animation.EVENT_FOOTSTEP_LEFT))
-	pTypes:SetOptionValue(2, tostring(Animation.EVENT_FOOTSTEP_RIGHT))
-	pTypes:SetSize(140, 20)
-	pGridPanel:AddItem(pTypes, 1, 1)
-
-	pGridPanel:AddItem(gui.create_label("Arguments"), 2, 0) -- TODO: Localization
-	local pArguments = gui.create("WITextEntry", self)
-	pArguments:SetSize(440, 20)
-	self.m_pArguments = pArguments
-	pGridPanel:AddItem(pArguments, 2, 1)
-
-	local pButtonApplyChanges = gui.create("WIButton")
-	pButtonApplyChanges:SetText(locale.get_text("apply_changes"))
-	pButtonApplyChanges:SizeToContents()
-	pButtonApplyChanges:AddCallback("OnPressed", function(pButton)
-		if self:IsValid() == false then
-			return
-		end
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
-			return
-		end
-		local pRow = self.m_pEvents:GetFirstSelectedRow()
-		if pRow == nil then
-			return
-		end
-		if util.is_valid({ self.m_pType, self.m_pArguments, anim }) == false or self.m_selectedEventIdx == nil then
-			return
-		end
-		local evType = tonumber(self.m_pType:GetText()) or tonumber(self.m_pType:GetValue())
-		if evType == nil then
-			return
-		end
-		anim:RemoveEvent(tonumber(pRow:GetValue(0)), self.m_selectedEventIdx)
-		anim:AddEvent(pFrameSlider:GetValue(), evType, string.split(self.m_pArguments:GetText(), ","))
-		self:ReloadEvents()
-	end)
-	pContainer:AddItem(pButtonApplyChanges, 1, 0)
-
-	local pButtonAddEvent = gui.create("WIButton")
-	pButtonAddEvent:SetText(locale.get_text("mde_add_event"))
-	pButtonAddEvent:SizeToContents()
-	pButtonAddEvent:AddCallback("OnPressed", function(pButton)
-		if self:IsValid() == false or pFrameSlider:IsValid() == false or pTypes:IsValid() == false then
-			return
-		end
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
-			return
-		end
-		local evType = tonumber(pTypes:GetValue()) or tonumber(pTypes:GetText())
-		if evType == nil then
-			return
-		end
-		local args = {}
-		if util.is_valid(self.m_pArguments) == true then
-			args = string.split(self.m_pArguments:GetText(), ",")
-		end
-		anim:AddEvent(pFrameSlider:GetValue(), evType, args)
-		self:ReloadEvents()
-	end)
-	pContainer:AddItem(pButtonAddEvent, 1, 1)
-
-	local pButtonAddEvent = gui.create("WIButton")
-	pButtonAddEvent:SetText(locale.get_text("mde_remove_event"))
-	pButtonAddEvent:SizeToContents()
-	pButtonAddEvent:AddCallback("OnPressed", function(pButton)
-		if self:IsValid() == false or self.m_selectedEventIdx == nil then
-			return
-		end
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
-			return
-		end
-		local pRow = self.m_pEvents:GetFirstSelectedRow()
-		if pRow == nil then
-			return
-		end
-		anim:RemoveEvent(tonumber(pRow:GetValue(0)), self.m_selectedEventIdx)
-		self:ReloadEvents()
-	end)
-	pContainer:AddItem(pButtonAddEvent, 1, 2)
+	local row = gui.create_hbox(content):AddStyleClass("model-editor__button-row")
+	self.m_eventButtons = row
+	local btAdd = gui.create("WIButton", row)
+	btAdd:SetText(locale.get_text("mde_add_event"))
+	btAdd:AddCallback("OnPressed", function() self:AddEvent() end)
+	local btApply = gui.create("WIButton", row)
+	btApply:SetText(locale.get_text("apply_changes"))
+	btApply:AddCallback("OnPressed", function() self:ApplyEvent() end)
+	local btRemove = gui.create("WIButton", row)
+	btRemove:SetText(locale.get_text("mde_remove_event"))
+	btRemove:AddCallback("OnPressed", function() self:RemoveEvent() end)
 end
-function gui.WIModelEditorAnimations:InitializeBlendControllers(pTabBlendControllers)
-	local pBlendControllers = gui.create("WITable", pTabBlendControllers)
-	pBlendControllers:SetHeight(186)
-	pBlendControllers:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pBlendControllers:SetScrollable(true)
-	pBlendControllers:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pBlendControllers:SetRowHeight(20)
-	self.m_pBlendControllers = pBlendControllers
-
-	local pHeader = pBlendControllers:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("animation"))
-	pHeader:SetValue(1, locale.get_text("mde_transition"))
-
-	local pContainer = gui.create("WIGridPanel", pTabBlendControllers)
-	self.m_pBlendControllerContainer = pContainer
-
-	local pGridPanel = gui.create("WIGridPanel")
-	pGridPanel:SetSize(600, 65)
-	pContainer:AddItem(pGridPanel, 0, 0)
-
-	pGridPanel:AddItem(gui.create_label("blend_controller"), 0, 0)
-	local pBlendController = gui.create("WITextEntry")
-	pBlendController:SetSize(440, 20)
-	self.m_pBlendController = pBlendController
-	pGridPanel:AddItem(pBlendController, 0, 1)
+function gui.WIModelEditorAnimations:GetEventArguments()
+	return string.split(self.m_pArguments:GetText(), ",")
 end
-function gui.WIModelEditorAnimations:InitializeAnimation(pTabAnimation)
-	local pGridPanel = gui.create("WIGridPanel", pTabAnimation)
-	pGridPanel:SetRowHeight(20)
-	self.m_pAnimGridPanel = pGridPanel
+function gui.WIModelEditorAnimations:AddEvent()
+	local anim = self:GetSelectedAnimation()
+	if anim == nil then
+		return
+	end
+	local evType = tonumber(self.m_pType:GetValue()) or tonumber(self.m_pType:GetText())
+	if evType == nil then
+		return
+	end
+	anim:AddEvent(self.m_pEventFrameSlider:GetValue(), evType, self:GetEventArguments())
+	self:ReloadEvents()
+end
+function gui.WIModelEditorAnimations:ApplyEvent()
+	local anim = self:GetSelectedAnimation()
+	local pRow = self.m_pEvents:GetFirstSelectedRow()
+	if anim == nil or util.is_valid(pRow) == false or self.m_selectedEventIdx == nil then
+		return
+	end
+	local evType = tonumber(self.m_pType:GetText()) or tonumber(self.m_pType:GetValue())
+	if evType == nil then
+		return
+	end
+	anim:RemoveEvent(tonumber(pRow:GetValue(0)), self.m_selectedEventIdx)
+	anim:AddEvent(self.m_pEventFrameSlider:GetValue(), evType, self:GetEventArguments())
+	self:ReloadEvents()
+end
+function gui.WIModelEditorAnimations:RemoveEvent()
+	local anim = self:GetSelectedAnimation()
+	local pRow = self.m_pEvents:GetFirstSelectedRow()
+	if anim == nil or util.is_valid(pRow) == false or self.m_selectedEventIdx == nil then
+		return
+	end
+	anim:RemoveEvent(tonumber(pRow:GetValue(0)), self.m_selectedEventIdx)
+	self:ReloadEvents()
+end
+function gui.WIModelEditorAnimations:InitializeBlendControllers(pTab)
+	local scroll, content = self:CreateScrollContent(pTab)
+	self.m_pBlendControllers = self:CreateTable(content, BLEND_COLUMNS, "model-editor__table")
 
-	local pAnimations = gui.create("WITable", pTabAnimation)
-	pAnimations:SetHeight(186)
-	pAnimations:SetName("animations")
-	pAnimations:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pAnimations:SetScrollable(true)
-	pAnimations:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pAnimations:SetRowHeight(20)
-	self.m_pAnimations = pAnimations
+	local form = self:CreateControls(content)
+	self.m_blendForm = form
+	self.m_pBlendController = self:AddText(form, locale.get_text("mde_blend_controller"), "blend_controller")
+	if self.m_pBlendController.SetEnabled then
+		self.m_pBlendController:SetEnabled(false) -- TODO: Not implemented yet
+	end
+end
+function gui.WIModelEditorAnimations:InitializeAnimation(pTab)
+	local scroll, content = self:CreateScrollContent(pTab)
 
-	self.m_tFlags = {}
-	local function set_anim_flag(flag, b)
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
+	local filterControls = self:CreateControls(content)
+	local filter = self:AddText(filterControls, locale.get_text("mde_filter"), "filter")
+	filter:AddCallback("OnTextChanged", function(el) self:FilterAnimations(el:GetText()) end)
+
+	self.m_pAnimations = self:CreateTable(content, ANIMATION_COLUMNS, "model-editor__table")
+	self.m_pAnimations:SetName("animations")
+
+	-- Flags
+	local flagMenu = self:CreateControls(content):AddStyleClass("model-editor__form--toggles")
+	self.m_flagMenu = flagMenu
+	self.m_flagControls = {}
+	for _, f in ipairs(get_flags()) do
+		local ctrl = self:AddToggle(flagMenu, locale.get_text(f.text), f.id, false, function(el, checked)
+			if self.m_bSyncing then
+				return
+			end
+			local anim = self:GetSelectedAnimation()
+			if anim == nil then
+				return
+			end
+			if checked then
+				anim:AddFlags(f.flag)
+			else
+				anim:RemoveFlags(f.flag)
+			end
+			if f.id == "autoplay" and checked then
+				self.m_flagControls.gesture:SetChecked(true) -- autoplay implies gesture
+			end
+		end)
+		ctrl:SetTooltip(locale.get_text(f.desc))
+		self.m_flagControls[f.id] = ctrl
+	end
+
+	-- Activity, weight, FPS
+	local form = self:CreateControls(content)
+	self.m_animForm = form
+	self.m_pActivity = self:AddDropDown(form, locale.get_text("mde_activity"), "activity", function(dm, idx)
+		if self.m_bSyncing then
 			return
 		end
-		local flags = anim:GetFlags()
-		if b == true then
-			anim:AddFlags(flag)
-		else
-			anim:RemoveFlags(flag)
+		local anim = self:GetSelectedAnimation()
+		if anim ~= nil then
+			anim:SetActivity(tonumber(dm:GetOptionValue(idx)))
+		end
+	end)
+	local names = {}
+	for _, name in pairs(Animation.GetActivityEnums()) do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in ipairs(names) do
+		self.m_pActivity:AddOption(name)
+		self.m_pActivity:SetOptionValue(self.m_pActivity:GetOptionCount() - 1, tostring(Animation[name]))
+	end
+
+	self.m_pActivityWeight = self:AddNumeric(form, locale.get_text("mde_activity_weight"), "activity_weight", -1, 50)
+	self.m_pActivityWeight:AddCallback("OnTextEntered", function(el)
+		local anim = self:GetSelectedAnimation()
+		if anim ~= nil then
+			anim:SetActivityWeight(tonumber(el:GetText()))
+		end
+	end)
+	self.m_pFPS = self:AddNumeric(form, locale.get_text("fps"), "fps", 0, 100)
+	self.m_pFPS:AddCallback("OnTextEntered", function(el)
+		local anim = self:GetSelectedAnimation()
+		if anim ~= nil then
+			anim:SetFPS(tonumber(el:GetText()))
+		end
+	end)
+end
+function gui.WIModelEditorAnimations:FilterAnimations(text)
+	text = text:lower()
+	for _, data in ipairs(self.m_tAnimRows) do
+		if util.is_valid(data.row) then
+			data.row:SetVisible(#text == 0 or data.name:lower():find(text, 1, true) ~= nil)
 		end
 	end
-	self.m_pCbLoop = self:AddFlag(locale.get_text("mde_anim_flag_loop"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_LOOP, b)
-	end, locale.get_text("mde_anim_flag_loop_desc"))
-	self.m_pCbNoRepeat = self:AddFlag(locale.get_text("mde_anim_flag_no_repeat"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_NOREPEAT, b)
-	end, locale.get_text("mde_anim_flag_no_repeat_desc"))
-	self.m_pCbMoveX = self:AddFlag(locale.get_text("mde_anim_flag_move_x"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_MOVEX, b)
-	end, locale.get_text("mde_anim_flag_move_x_desc"))
-	self.m_pCbMoveY = self:AddFlag(locale.get_text("mde_anim_flag_move_z"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_MOVEZ, b)
-	end, locale.get_text("mde_anim_flag_move_z_desc"))
-	self.m_pCbAutoplay = self:AddFlag(locale.get_text("mde_anim_flag_autoplay"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_AUTOPLAY, b)
-		if b == true and util.is_valid(self.m_pCbGesture) == true then
-			self.m_pCbGesture:SetChecked(b)
-		end
-	end, locale.get_text("mde_anim_flag_autoplay_desc"))
-	self.m_pCbGesture = self:AddFlag(locale.get_text("mde_anim_flag_gesture"), function(pCb, b)
-		set_anim_flag(Animation.FLAG_GESTURE, b)
-	end, locale.get_text("mde_anim_flag_gesture_desc"))
-
-	local i = pGridPanel:GetRowCount()
-
-	local pActivity = gui.create("WIDropDownMenu")
-	pActivity:SetSize(240, 20)
-	for id, name in pairs(Animation.GetActivityEnums()) do
-		pActivity:AddOption(name)
-		pActivity:SetOptionValue(pActivity:GetOptionCount() - 1, tostring(Animation[name]))
+	if util.is_valid(self.m_pAnimations) then
+		self.m_pAnimations:ScheduleUpdate()
 	end
-	self.m_pActivity = pActivity
-	pGridPanel:AddItem(pActivity, i, 1)
-
-	pGridPanel:AddItem(gui.create_label(locale.get_text("mde_activity") .. ":"), i, 0)
-	i = i + 1
-
-	local pActivityWeight = gui.create("WINumericEntry")
-	pActivityWeight:SetSize(140, 20)
-	pActivityWeight:SetRange(-1, 50)
-	pActivityWeight:SetMaxLength(2)
-	pActivityWeight:AddCallback("OnTextEntered", function(pWeight)
-		if self:IsValid() == false then
-			return
-		end
-		local weight = tonumber(pWeight:GetText())
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
-			return
-		end
-		anim:SetActivityWeight(weight)
-	end)
-	self.m_pActivityWeight = pActivityWeight
-	pGridPanel:AddItem(pActivityWeight, i, 1)
-
-	pGridPanel:AddItem(gui.create_label(locale.get_text("mde_activity_weight") .. ":"), i, 0)
-	i = i + 1
-
-	pGridPanel:AddItem(gui.create_label(locale.get_text("fps")), i, 0)
-	local pFPS = gui.create("WINumericEntry")
-	pFPS:SetSize(140, 20)
-	pFPS:SetRange(0, 100)
-	pFPS:SetMaxLength(3)
-	pFPS:AddCallback("OnTextEntered", function(pFPS)
-		if self:IsValid() == false then
-			return
-		end
-		local fps = tonumber(pFPS:GetText())
-		local anim = self:GetSelectedAnimation()
-		if anim == nil then
-			return
-		end
-		anim:SetFPS(fps)
-	end)
-	self.m_pFPS = pFPS
-	pGridPanel:AddItem(pFPS, i, 1)
-
-	i = i + 1
-	pGridPanel:AddItem(gui.create_label(locale.get_text("mde_anim_fade_in_time")), i, 0)
-	i = i + 1
-	pGridPanel:AddItem(gui.create_label(locale.get_text("mde_anim_fade_out_time")), i, 0)
 end
 function gui.WIModelEditorAnimations:OnInitialize()
 	gui.Base.OnInitialize(self)
+	self:AddStyleClass("model-editor")
+	self.m_tAnimRows = {}
 
-	self:SetSize(256, 512)
-	local pTabPanel = gui.create("tabbed_panel", self, 0, 0, self:GetWidth(), self:GetHeight())
-	local pTabAnimation = pTabPanel:AddTab(locale.get_text("animation"))
-	local pTabEvents = pTabPanel:AddTab(locale.get_text("events"))
-	local pTabBlendControllers = pTabPanel:AddTab(locale.get_text("mde_blend_controllers"))
-	self:InitializeBlendControllers(pTabBlendControllers)
-	self.m_pTabAnimations = pTabAnimation
-	self:InitializeEvents(pTabEvents)
-	self:InitializeAnimation(pTabAnimation)
-	self.m_pTabPanel = pTabPanel
+	local content = gui.create_vbox(self):AddStyleClass("model-editor__content")
 
-	local pLabelFrame = gui.create("WIText", self)
-	pLabelFrame:SetText(locale.get_text("frame") .. ":")
-	self.m_pLabelFrame = pLabelFrame
+	local tabs = gui.create("tabbed_panel", content)
+	tabs:AddStyleClass("tabbed-panel--secondary")
+	tabs:AddStyleClass("model-editor__list")
+	self.m_pTabPanel = tabs
+	self:InitializeAnimation(tabs:AddTab(locale.get_text("animation")))
+	self:InitializeEvents(tabs:AddTab(locale.get_text("events")))
+	self:InitializeBlendControllers(tabs:AddTab(locale.get_text("mde_blend_controllers")))
 
-	local pFrameSlider = gui.create("WISlider", self)
-	pFrameSlider:SetSize(256, 16)
-	pFrameSlider:AddCallback("OnChange", function(pSlider, progress, value)
-		if self:IsValid() == false or self.m_bUpdateCycle == false then
+	local playback = self:CreateControls(content):AddStyleClass("model-editor__playback")
+	self.m_playback = playback
+	self.m_pFrameSlider = self:AddSliderRow(playback, locale.get_text("frame"), "frame", 0, 0, 0, function(pSlider, value)
+		if self:IsValid() == false or self.m_bSyncing then
 			return
 		end
 		local ent = self:GetEntity()
-		if util.is_valid(ent) == true then
-			if util.is_valid(self.m_pSpeedSlider) == true then
-				self.m_pSpeedSlider:SetValue(0)
-			end
-			local animComponent = ent:GetComponent(ents.COMPONENT_ANIMATED)
-			if animComponent ~= nil then
-				animComponent:SetCycle(pSlider:GetProgress())
-			end
-		end
-	end)
-	self.m_pFrameSlider = pFrameSlider
-
-	local pLabelSpeed = gui.create("WIText", self)
-	pLabelSpeed:SetText(locale.get_text("speed") .. ":")
-	self.m_pLabelSpeed = pLabelSpeed
-
-	local pSpeedSlider = gui.create("WISlider", self)
-	pSpeedSlider:AddCallback("TranslateValue", function(pSlider, val)
-		return val .. "%"
-	end)
-	pSpeedSlider:SetSize(256, 16)
-	pSpeedSlider:SetRange(0, 150)
-	pSpeedSlider:SetValue(100)
-	pSpeedSlider:AddCallback("OnChange", function(pSlider, progress, value)
-		if self:IsValid() == false then
+		local animComponent = util.is_valid(ent) and ent:GetComponent(ents.COMPONENT_ANIMATED) or nil
+		if animComponent == nil then
 			return
 		end
+		if util.is_valid(self.m_pSpeedSlider) then
+			self.m_pSpeedSlider:SetValue(0)
+		end
+		local anim = self:GetSelectedAnimation()
+		local numFrames = (anim ~= nil) and (anim:GetFrameCount() - 1) or 0
+		animComponent:SetCycle((numFrames > 0) and (value / numFrames) or 0.0)
+	end)
+	self.m_pSpeedSlider = self:AddSliderRow(playback, locale.get_text("speed") .. " (%)", "speed", 0, 150, 100, function(pSlider, value)
 		local ent = self:GetEntity()
 		local animComponent = util.is_valid(ent) and ent:GetComponent(ents.COMPONENT_ANIMATED) or nil
 		if animComponent ~= nil then
 			animComponent:SetPlaybackRate(value / 100.0)
 		end
 	end)
-	self.m_pSpeedSlider = pSpeedSlider
 
 	self:SetSelectedAnimation()
 	self:EnableThinking()
 end
 function gui.WIModelEditorAnimations:OnThink()
+	if self:IsSelected() == false then
+		return
+	end
 	local ent = self:GetEntity()
-	if util.is_valid(self.m_pFrameSlider) == false or util.is_valid(ent) == false then
-		return
-	end
-	local mdlComponent = ent:GetComponent(ents.COMPONENT_ANIMATED)
 	local anim = self:GetSelectedAnimation()
-	if mdlComponent == nil or anim == nil then
+	local animComponent = util.is_valid(ent) and ent:GetComponent(ents.COMPONENT_ANIMATED) or nil
+	if util.is_valid(self.m_pFrameSlider) == false or animComponent == nil or anim == nil then
 		return
 	end
-	local numFrames = anim:GetFrameCount()
-	local frame = math.floor(mdlComponent:GetCycle() * (numFrames - 1))
-	self.m_bUpdateCycle = false
+	local frame = math.floor(animComponent:GetCycle() * (anim:GetFrameCount() - 1))
+	if frame == self.m_lastFrame then
+		return
+	end
+	self.m_lastFrame = frame
+	self.m_bSyncing = true
 	self.m_pFrameSlider:SetValue(frame)
-	self.m_bUpdateCycle = nil
+	self.m_bSyncing = false
 end
 function gui.WIModelEditorAnimations:GetSelectedAnimation()
 	return self.m_selectedAnimation
 end
 function gui.WIModelEditorAnimations:SetSelectedAnimation(anim)
 	self.m_selectedAnimation = anim
-	self:ShowControls((anim ~= nil) and true or false)
-	local flags = (anim ~= nil) and anim:GetFlags() or 0
+	self.m_lastFrame = nil
+	self:ShowControls(anim ~= nil)
+
+	local flagBits = (anim ~= nil) and anim:GetFlags() or 0
 	local numFrames = (anim ~= nil) and (anim:GetFrameCount() - 1) or 0
 	local fps = (anim ~= nil) and anim:GetFPS() or 0
 	local act = (anim ~= nil) and anim:GetActivity() or Animation.ACT_INVALID
 	local actWeight = (anim ~= nil) and anim:GetActivityWeight() or -1
-	if util.is_valid(self.m_pCbLoop) == true then
-		self.m_pCbLoop:SetChecked(bit.band(flags, Animation.FLAG_LOOP) ~= 0)
+
+	self.m_bSyncing = true
+	for _, f in ipairs(get_flags()) do
+		local ctrl = self.m_flagControls[f.id]
+		if util.is_valid(ctrl) then
+			ctrl:SetChecked(bit.band(flagBits, f.flag) ~= 0)
+		end
 	end
-	if util.is_valid(self.m_pCbNoRepeat) == true then
-		self.m_pCbNoRepeat:SetChecked(bit.band(flags, Animation.FLAG_NOREPEAT) ~= 0)
-	end
-	if util.is_valid(self.m_pCbMoveX) == true then
-		self.m_pCbMoveX:SetChecked(bit.band(flags, Animation.FLAG_MOVEX) ~= 0)
-	end
-	if util.is_valid(self.m_pCbMoveY) == true then
-		self.m_pCbMoveY:SetChecked(bit.band(flags, Animation.FLAG_MOVEZ) ~= 0)
-	end
-	if util.is_valid(self.m_pCbAutoplay) == true then
-		self.m_pCbAutoplay:SetChecked(bit.band(flags, Animation.FLAG_AUTOPLAY) ~= 0)
-	end
-	if util.is_valid(self.m_pCbGesture) == true then
-		self.m_pCbGesture:SetChecked(bit.band(flags, Animation.FLAG_GESTURE) ~= 0)
-	end
-	if util.is_valid(self.m_pFrameSlider) == true then
+	if util.is_valid(self.m_pFrameSlider) then
 		self.m_pFrameSlider:SetRange(0, numFrames)
 	end
-	if util.is_valid(self.m_pEventFrameSlider) == true then
+	if util.is_valid(self.m_pEventFrameSlider) then
 		self.m_pEventFrameSlider:SetRange(0, numFrames)
 	end
-	if util.is_valid(self.m_pFPS) == true then
+	if util.is_valid(self.m_pFPS) then
 		self.m_pFPS:SetText(tostring(fps))
 	end
-	if util.is_valid(self.m_pActivity) == true then
+	if util.is_valid(self.m_pActivity) then
 		self.m_pActivity:SelectOption(tostring(act))
 	end
-	if util.is_valid(self.m_pActivityWeight) == true then
+	if util.is_valid(self.m_pActivityWeight) then
 		self.m_pActivityWeight:SetText(tostring(actWeight))
 	end
-	if util.is_valid(self.m_pBlendController) == true then
+	if util.is_valid(self.m_pBlendController) then
 		local text = ""
 		local pEditor = self:GetEditor()
 		local mdl = util.is_valid(pEditor) and pEditor:GetModel() or nil
-		if util.is_valid(mdl) == true then
+		if anim ~= nil and util.is_valid(mdl) then
 			local blendController = anim:GetBlendController()
 			if blendController ~= nil then
 				local bc = mdl:GetBlendController(blendController.controller)
 				if bc ~= nil then
 					text = bc.name
-					-- TODO: min, max, loop
 				end
 			end
 		end
 		self.m_pBlendController:SetText(text)
 	end
+	self.m_bSyncing = false
+
 	self:ReloadEvents()
 	self:ReloadBlendControllers()
 end
 function gui.WIModelEditorAnimations:ReloadBlendControllers()
-	self.m_selectedEventIdx = nil
-	if util.is_valid(self.m_pBlendControllers) == false then
+	local pBlendControllers = self.m_pBlendControllers
+	if util.is_valid(pBlendControllers) == false then
 		return
 	end
-	local pBlendControllers = self.m_pBlendControllers
 	pBlendControllers:Clear()
 	local pEditor = self:GetEditor()
-	if util.is_valid(pEditor) == false then
-		return
-	end
-	local mdl = pEditor:GetModel()
-	if util.is_valid(mdl) == false then
-		return
-	end
+	local mdl = util.is_valid(pEditor) and pEditor:GetModel() or nil
 	local anim = self:GetSelectedAnimation()
-	if anim == nil then
+	local bc = (anim ~= nil) and anim:GetBlendController() or nil
+	if util.is_valid(mdl) == false or bc == nil then
 		return
 	end
-	local bc = anim:GetBlendController()
-	if bc == nil then
-		return
-	end
-	for tId, t in ipairs(bc.transitions) do
-		local pRow = pBlendControllers:AddRow()
-		pRow:SetValue(0, mdl:GetAnimationName(t.animation))
-		pRow:SetValue(1, tostring(t.transition))
+	for _, t in ipairs(bc.transitions) do
+		self:AddTableRow(pBlendControllers, BLEND_COLUMNS, { mdl:GetAnimationName(t.animation), tostring(t.transition) })
 	end
 end
 function gui.WIModelEditorAnimations:ReloadEvents()
 	self.m_selectedEventIdx = nil
-	if util.is_valid(self.m_pEvents) == false then
+	local pEvents = self.m_pEvents
+	if util.is_valid(pEvents) == false then
 		return
 	end
-	local pEvents = self.m_pEvents
 	pEvents:Clear()
 	local anim = self:GetSelectedAnimation()
 	if anim == nil then
 		return
 	end
-	local events = anim:GetEvents()
-	for frameId, frameEvents in pairs(events) do
+	for frameId, frameEvents in pairs(anim:GetEvents()) do
 		for evIdx, ev in ipairs(frameEvents) do
-			local pRow = pEvents:AddRow()
-			pRow:SetValue(0, tostring(frameId))
-
-			pRow:SetValue(1, Animation.GetEventEnumName(ev.type) or tostring(ev.type))
-
-			local args = ""
-			for i, arg in ipairs(ev.arguments) do
-				if i > 1 then
-					args = args .. ", "
-				end
-				args = args .. arg
+			local args = {}
+			for _, arg in ipairs(ev.arguments) do
+				table.insert(args, tostring(arg))
 			end
-			pRow:SetValue(2, args)
-
+			local pRow = self:AddTableRow(pEvents, EVENT_COLUMNS, {
+				tostring(frameId),
+				Animation.GetEventEnumName(ev.type) or tostring(ev.type),
+				table.concat(args, ", "),
+			})
 			pRow:AddCallback("OnSelected", function(pRow)
 				if self:IsValid() == false then
 					return
 				end
 				self.m_selectedEventIdx = evIdx - 1
-				if util.is_valid(self.m_pEventFrameSlider) == true then
-					self.m_pEventFrameSlider:SetValue(tonumber(pRow:GetValue(0)))
-				end
-				if util.is_valid(self.m_pType) == true then
-					self.m_pType:SetText(pRow:GetValue(1))
-				end
-				if util.is_valid(self.m_pArguments) == true then
-					self.m_pArguments:SetText(pRow:GetValue(2))
-				end
+				
+				self.m_pEventFrameSlider:SetValue(tonumber(pRow:GetValue(0)))
+				self.m_pType:SetText(pRow:GetValue(1))
+				self.m_pArguments:SetText(pRow:GetValue(2))
 			end)
 		end
 	end
@@ -510,27 +401,18 @@ function gui.WIModelEditorAnimations:SetModel(mdl)
 		return
 	end
 	pAnimations:Clear()
-
+	self.m_tAnimRows = {}
 	if util.is_valid(mdl) == false then
 		return
 	end
 	local tAnims = mdl:GetAnimationNames()
 	table.sort(tAnims)
-	for _, anim in ipairs(tAnims) do
-		local pRow = pAnimations:AddRow()
+	for _, animName in ipairs(tAnims) do
+		local pRow = self:AddTableRow(pAnimations, ANIMATION_COLUMNS, { animName })
 		pRow:AddCallback("OnSelected", function(pRow)
 			if self:IsValid() == false then
 				return
 			end
-			local pCell = pRow:GetCell(0)
-			if util.is_valid(pCell) == false then
-				return
-			end
-			local pText = pCell:GetFirstChild("WIText")
-			if util.is_valid(pText) == false then
-				return
-			end
-			local animName = pText:GetText()
 			local anim = mdl:GetAnimation(animName)
 			if anim == nil then
 				return
@@ -538,31 +420,14 @@ function gui.WIModelEditorAnimations:SetModel(mdl)
 			self:SetSelectedAnimation(anim)
 			self:CallCallbacks("OnAnimationSelected", animName)
 		end)
-		pRow:SetValue(0, anim)
+		table.insert(self.m_tAnimRows, { name = animName, row = pRow })
 	end
-	pAnimations:Resize()
 end
 function gui.WIModelEditorAnimations:ShowControls(b)
-	if util.is_valid(self.m_pAnimGridPanel) == true then
-		self.m_pAnimGridPanel:SetVisible(b)
-	end
-	if util.is_valid(self.m_pEventContainer) == true then
-		self.m_pEventContainer:SetVisible(b)
-	end
-	if util.is_valid(self.m_pBlendControllerContainer) == true then
-		self.m_pBlendControllerContainer:SetVisible(b)
-	end
-	if util.is_valid(self.m_pFrameSlider) == true then
-		self.m_pFrameSlider:SetVisible(b)
-	end
-	if util.is_valid(self.m_pLabelFrame) == true then
-		self.m_pLabelFrame:SetVisible(b)
-	end
-	if util.is_valid(self.m_pSpeedSlider) == true then
-		self.m_pSpeedSlider:SetVisible(b)
-	end
-	if util.is_valid(self.m_pLabelSpeed) == true then
-		self.m_pLabelSpeed:SetVisible(b)
+	for _, el in ipairs({ self.m_flagMenu, self.m_animForm, self.m_eventForm, self.m_eventButtons, self.m_blendForm, self.m_playback }) do
+		if util.is_valid(el) then
+			el:SetVisible(b)
+		end
 	end
 end
 function gui.WIModelEditorAnimations:OnSizeChanged(w, h, ...)

@@ -71,8 +71,12 @@ end
 function ModelViewer:OnInitialize()
 	gui.Base.OnInitialize(self)
 
-	self:SetSize(1024, 768)
-	self:AddStyleClass("panel")
+	self:ApplySize(1024, 768)
+	self:AddStyleClass("model-viewer")
+
+	local content = gui.create_vbox(self)
+		:AddStyleClass("model-viewer__content-area")
+	self.m_container = content
 
 	self.m_bShowRenderBox = false
 	self.m_bShowCollisionBox = false
@@ -91,13 +95,7 @@ function ModelViewer:OnInitialize()
 	self.m_dsColorVertices = util.DataStream()
 	self.m_dsColorVertices:WriteVector4(Color.Red:ToVector4())
 
-	self.m_container = gui.create_vbox(self)
-		:SetSize(self:GetWidth(), self:GetHeight())
-		:SetAnchor(0, 0, 1, 1)
-	-- self.m_container:SetAutoFillContents(true)
-
-	local mdlViewContainer = gui.create("aspect_ratio", self.m_container)
-	mdlViewContainer:SetHeight(460)
+	local mdlViewContainer = gui.create("aspect_ratio", content)
 	self.m_pBg = mdlViewContainer -- TODO
 
 	local pModelView = gui.create("model_view", mdlViewContainer)
@@ -125,9 +123,10 @@ function ModelViewer:OnInitialize()
 	pModelView:SetAlignment(gui.ALIGNMENT_FILL)
 	pModelView:InitializeViewport()
 
-	gui.create("resizer", self.m_container)
+	local resizer = gui.create("resizer", content)
+	resizer:SetFraction(0.6)
 
-	local pTabPanel = gui.create("tabbed_panel", self.m_container)
+	local pTabPanel = gui.create("tabbed_panel", content)
 	pTabPanel:AddCallback("OnTabSelected", function(pTabbedPanel, pTab, pPanel)
 		if self:IsValid() == false then
 			return
@@ -142,10 +141,8 @@ function ModelViewer:OnInitialize()
 		end
 	end)
 
-	self.m_pTabInfo = pTabPanel:AddTab(locale.get_text("info"))
-	local pInfo = gui.create("model_editor_info", self.m_pTabInfo)
-	self.m_idInfo = self:AddPanel(self.m_pTabInfo, pInfo)
-	pInfo:SetAlignment(gui.ALIGNMENT_FILL)
+	local pInfo
+	self.m_pTabInfo, pInfo, self.m_idInfo = self:AddEditorTab(pTabPanel, "info", "model_editor_info")
 	pInfo:AddCallback("OnOptionChanged", function(pInfo, name, pCb, bActivated)
 		if self:IsValid() == false then
 			return
@@ -218,10 +215,8 @@ function ModelViewer:OnInitialize()
 		end
 	end)
 
-	self.m_pTabAnimations = pTabPanel:AddTab(locale.get_text("animations"))
-	local pAnimations = gui.create("model_editor_animations", self.m_pTabAnimations)
-	self.m_idAnimations = self:AddPanel(self.m_pTabAnimations, pAnimations)
-	pAnimations:SetAlignment(gui.ALIGNMENT_FILL)
+	local pAnimations
+	self.m_pTabAnimations, pAnimations, self.m_idAnimations = self:AddEditorTab(pTabPanel, "animations", "model_editor_animations")
 	pAnimations:AddCallback("OnAnimationSelected", function(pAnimations, anim)
 		if self:IsValid() == false then
 			return
@@ -229,25 +224,17 @@ function ModelViewer:OnInitialize()
 		self:PlayAnimation(anim)
 	end)
 
-	self.m_pTabSkeleton = pTabPanel:AddTab(locale.get_text("skeleton"))
-	local pSkeleton = gui.create("model_editor_skeleton", self.m_pTabSkeleton)
-	self.m_idSkeleton = self:AddPanel(self.m_pTabSkeleton, pSkeleton)
-	pSkeleton:SetAlignment(gui.ALIGNMENT_FILL)
+	local pSkeleton
+	self.m_pTabSkeleton, pSkeleton, self.m_idSkeleton = self:AddEditorTab(pTabPanel, "skeleton", "model_editor_skeleton")
 
-	self.m_pTabMeshes = pTabPanel:AddTab(locale.get_text("mde_meshes"))
-	local pMeshes = gui.create("model_editor_meshes", self.m_pTabMeshes)
-	self.m_idMeshes = self:AddPanel(self.m_pTabMeshes, pMeshes)
-	pMeshes:SetAlignment(gui.ALIGNMENT_FILL)
+	local pMeshes
+	self.m_pTabMeshes, pMeshes, self.m_idMeshes = self:AddEditorTab(pTabPanel, "mde_meshes", "model_editor_meshes")
 
-	self.m_pTabAttachments = pTabPanel:AddTab(locale.get_text("attachments"))
-	local pAttachments = gui.create("model_editor_attachments", self.m_pTabAttachments)
-	self.m_idAttachments = self:AddPanel(self.m_pTabAttachments, pAttachments)
-	pAttachments:SetAlignment(gui.ALIGNMENT_FILL)
+	local pAttachments
+	self.m_pTabAttachments, pAttachments, self.m_idAttachments = self:AddEditorTab(pTabPanel, "attachments", "model_editor_attachments")
 
-	self.m_pTabBlendControllers = pTabPanel:AddTab(locale.get_text("blendcontrollers"))
-	local pBlendControllers = gui.create("model_editor_blend_controllers", self.m_pTabBlendControllers)
-	self.m_idBlendControllers = self:AddPanel(self.m_pTabBlendControllers, pBlendControllers)
-	pBlendControllers:SetAlignment(gui.ALIGNMENT_FILL)
+	local pBlendControllers
+	self.m_pTabBlendControllers, pBlendControllers, self.m_idBlendControllers = self:AddEditorTab(pTabPanel, "blendcontrollers", "model_editor_blend_controllers")
 	pBlendControllers:AddCallback("OnBlendControllerChanged", function(pBlendControllers, blendController, value)
 		if self:IsValid() == false then
 			return
@@ -263,39 +250,20 @@ function ModelViewer:OnInitialize()
 		animComponent:SetBlendController(blendController, value)
 	end)
 
-	self.m_pTabBodygroups = pTabPanel:AddTab(locale.get_text("bodygroups"))
-	--local pBodygroups = gui.create("model_editor_hitboxes",self.m_pTabBodygroups)
-	--self.m_pBodygroups = pBodygroups
-	--pBodygroups:SetEditor(self)
-	--pBodygroups:SetAlignment(gui.ALIGNMENT_FILL)
+	--local pBodygroups
+	--self.m_pTabBodygroups, pBodygroups, self.m_idBlendControllers = self:AddEditorTab(pTabPanel, "bodygroups", "model_editor_hitboxes")
 
-	self.m_pTabSkins = pTabPanel:AddTab(locale.get_text("skins"))
-	--local pTabSkins = gui.create("model_editor_hitboxes",self.m_pTabSkins)
-	--self.m_pTabSkins = pTabSkins
-	--pTabSkins:SetEditor(self)
-	--pTabSkins:SetAlignment(gui.ALIGNMENT_FILL)
+	local pPhysics
+	self.m_pTabPhysics, pPhysics, self.m_idPhysics = self:AddEditorTab(pTabPanel, "physics", "model_editor_physics")
 
-	self.m_pTabPhysics = pTabPanel:AddTab(locale.get_text("physics"))
-	local pPhysics = gui.create("model_editor_physics", self.m_pTabPhysics)
-	self.m_idPhysics = self:AddPanel(self.m_pTabPhysics, pPhysics)
-	pPhysics:SetAlignment(gui.ALIGNMENT_FILL)
+	local pHitboxes
+	self.m_pTabHitboxes, pHitboxes, self.m_idHitboxes = self:AddEditorTab(pTabPanel, "hitboxes", "model_editor_hitboxes")
 
-	self.m_pTabHitboxes = pTabPanel:AddTab(locale.get_text("hitboxes"))
-	local pHitboxes = gui.create("model_editor_hitboxes", self.m_pTabHitboxes)
-	self.m_idHitboxes = self:AddPanel(self.m_pTabHitboxes, pHitboxes)
-	pHitboxes:SetAlignment(gui.ALIGNMENT_FILL)
+	local pFlexes
+	self.m_pTabFlexes, pFlexes, self.m_idFlexes = self:AddEditorTab(pTabPanel, "flexes", "model_editor_flexes")
 
-	self.m_TabFlexes = pTabPanel:AddTab(locale.get_text("flexes"))
-	local pFlexes = gui.create("model_editor_flexes", self.m_TabFlexes)
-	self.m_idFlexes = self:AddPanel(self.m_TabFlexes, pFlexes)
-	pFlexes:SetAlignment(gui.ALIGNMENT_FILL)
-
-	self.m_pTabTextures = pTabPanel:AddTab(locale.get_text("textures"))
-	local pTextures = gui.create("model_editor_textures", self.m_pTabTextures)
-	self.m_idTextures = self:AddPanel(self.m_pTabTextures, pTextures)
-	pTextures:SetAlignment(gui.ALIGNMENT_FILL)
-
-	pTabPanel:Update()
+	local pTextures
+	self.m_pTabTextures, pTextures, self.m_idTextures = self:AddEditorTab(pTabPanel, "textures", "model_editor_textures")
 
 	-- TODO
 	--[[local entLight = ents.create("env_light_environment")
@@ -390,112 +358,10 @@ function ModelViewer:OnInitialize()
 	end
 
 	self.m_cbDropped = game.add_callback("OnFilesDropped", function(tFiles)
-		if self:IsValid() == false or util.is_valid(self.m_model) == false then
+		if self:IsValid() == false then
 			return
 		end
-		local update = 0
-		local textureFiles = {}
-		for i, fName in ipairs(tFiles) do
-			local ext = file.get_file_extension(fName)
-			if ext ~= nil and (ext == ".ktx" or ext == ".dds" or ext == ".png" or ext == ".tga" or ext == ".vtf") then
-				table.insert(textureFiles, { fName, fName:sub(1, -(#ext + 1)) })
-			end
-		end
-		local bReloadMaterials = false
-		local function save_textures(mdlName, textures)
-			local relTexPath = "models/" .. mdlName
-			local bFirst = true
-			for _, tex in ipairs(textures) do
-				tex = tex:lower()
-				local ext = file.get_file_extension(tex)
-				if ext ~= nil then
-					tex = tex:sub(1, -#ext - 2)
-				end
-				local bValidTexture = false
-				for _, f in ipairs(textureFiles) do
-					local fName = f[2]:lower()
-					if tex == fName then
-						bReloadMaterials = true
-						local texPath = "materials/" .. relTexPath
-						file.create_path(texPath)
-						local fIn = game.open_dropped_file(f[1], true)
-						if fIn ~= nil then
-							local fOut = file.open(texPath .. "/" .. f[1], "wb")
-							if fOut ~= nil then
-								if bFirst == true then
-									self.m_model:AddTexturePath(relTexPath)
-									self:LogMessage(
-										"All model textures have been copied to '"
-											.. relTexPath
-											.. "' and appropriate material files have been generated!"
-									)
-									bFirst = false
-								end
-								bValidTexture = true
-								local ds = fIn:Read(fIn:Size())
-								fOut:Write(ds) -- Copy contents
-								fOut:Close()
-
-								local fMat = file.open(texPath .. "/" .. f[2] .. ".wmi", "w")
-								if fMat ~= nil then
-									fMat:WriteString(
-										'"textured"\n{\n\t$texture diffusemap "'
-											.. relTexPath
-											.. "/"
-											.. f[2]
-											.. '"\n}\n'
-									)
-									fMat:Close()
-								end
-							end
-							fIn:Close()
-						end
-						break
-					end
-				end
-				self:LogMessage(
-					"WARNING: Texture '" .. tex .. "' required for model '" .. mdlName .. "' not found in input files!"
-				)
-			end
-		end
-		local nFiles = #tFiles
-		while nFiles > 0 do
-			local i = nFiles
-			local fName = tFiles[i]
-			local ext = file.get_file_extension(fName)
-			if ext ~= nil then
-				local importer = self.importers[ext]
-				local fOpen = function(bBinary)
-					return game.open_dropped_file(fName, bBinary)
-				end
-				local type = (self.m_pSelectedTab == self.m_pTabPhysics) and self.IMPORT_TYPE_PHYSICS
-					or self.IMPORT_TYPE_MESH
-				if importer ~= nil and bit.band(importer[1], type) ~= 0 then
-					local mdlName = fName:sub(1, -(#ext + 2))
-					local r, textures = importer[2](self, self.m_model, mdlName, fOpen, type, tFiles)
-					if r == true then
-						update = 3
-						if textures ~= nil then
-							save_textures(mdlName, textures)
-						end
-					end
-				end
-			end
-			nFiles = #tFiles
-			if nFiles > 0 and tFiles[nFiles] == fName then
-				table.remove(tFiles, nFiles) -- Remove last element (if it hasn't been removed by the importer yet)
-				nFiles = nFiles - 1
-			end
-		end
-		if bit.band(update, 2) ~= 0 then
-			self.m_model:Update()
-		end
-		if bReloadMaterials == true then
-			self.m_model:LoadMaterials(true)
-		end
-		if bit.band(update, 1) ~= 0 then
-			self:SetModel(self.m_model)
-		end
+		self:OnFilesDropped(tFiles)
 	end)
 
 	self.m_shaderSkeleton = shader.get("mde_skeleton")
@@ -582,6 +448,120 @@ local boxVerts = {
 }
 function ModelViewer:GetBoxVertices()
 	return boxVerts
+end
+function ModelViewer:OnFilesDropped(tFiles)
+	if util.is_valid(self.m_model) == false then
+		return
+	end
+	local update = 0
+	local textureFiles = {}
+	for i, fName in ipairs(tFiles) do
+		local ext = file.get_file_extension(fName)
+		if ext ~= nil and (ext == ".ktx" or ext == ".dds" or ext == ".png" or ext == ".tga" or ext == ".vtf") then
+			table.insert(textureFiles, { fName, fName:sub(1, -(#ext + 1)) })
+		end
+	end
+	local bReloadMaterials = false
+	local function save_textures(mdlName, textures)
+		local relTexPath = "models/" .. mdlName
+		local bFirst = true
+		for _, tex in ipairs(textures) do
+			tex = tex:lower()
+			local ext = file.get_file_extension(tex)
+			if ext ~= nil then
+				tex = tex:sub(1, -#ext - 2)
+			end
+			local bValidTexture = false
+			for _, f in ipairs(textureFiles) do
+				local fName = f[2]:lower()
+				if tex == fName then
+					bReloadMaterials = true
+					local texPath = "materials/" .. relTexPath
+					file.create_path(texPath)
+					local fIn = game.open_dropped_file(f[1], true)
+					if fIn ~= nil then
+						local fOut = file.open(texPath .. "/" .. f[1], "wb")
+						if fOut ~= nil then
+							if bFirst == true then
+								self.m_model:AddTexturePath(relTexPath)
+								self:LogMessage(
+									"All model textures have been copied to '"
+										.. relTexPath
+										.. "' and appropriate material files have been generated!"
+								)
+								bFirst = false
+							end
+							bValidTexture = true
+							local ds = fIn:Read(fIn:Size())
+							fOut:Write(ds) -- Copy contents
+							fOut:Close()
+
+							local fMat = file.open(texPath .. "/" .. f[2] .. ".wmi", "w")
+							if fMat ~= nil then
+								fMat:WriteString(
+									'"textured"\n{\n\t$texture diffusemap "'
+										.. relTexPath
+										.. "/"
+										.. f[2]
+										.. '"\n}\n'
+								)
+								fMat:Close()
+							end
+						end
+						fIn:Close()
+					end
+					break
+				end
+			end
+			self:LogMessage(
+				"WARNING: Texture '" .. tex .. "' required for model '" .. mdlName .. "' not found in input files!"
+			)
+		end
+	end
+	local nFiles = #tFiles
+	while nFiles > 0 do
+		local i = nFiles
+		local fName = tFiles[i]
+		local ext = file.get_file_extension(fName)
+		if ext ~= nil then
+			local importer = self.importers[ext]
+			local fOpen = function(bBinary)
+				return game.open_dropped_file(fName, bBinary)
+			end
+			local type = (self.m_pSelectedTab == self.m_pTabPhysics) and self.IMPORT_TYPE_PHYSICS
+				or self.IMPORT_TYPE_MESH
+			if importer ~= nil and bit.band(importer[1], type) ~= 0 then
+				local mdlName = fName:sub(1, -(#ext + 2))
+				local r, textures = importer[2](self, self.m_model, mdlName, fOpen, type, tFiles)
+				if r == true then
+					update = 3
+					if textures ~= nil then
+						save_textures(mdlName, textures)
+					end
+				end
+			end
+		end
+		nFiles = #tFiles
+		if nFiles > 0 and tFiles[nFiles] == fName then
+			table.remove(tFiles, nFiles)
+			nFiles = nFiles - 1
+		end
+	end
+	if bit.band(update, 2) ~= 0 then
+		self.m_model:Update()
+	end
+	if bReloadMaterials == true then
+		self.m_model:LoadMaterials(true)
+	end
+	if bit.band(update, 1) ~= 0 then
+		self:SetModel(self.m_model)
+	end
+end
+function ModelViewer:AddEditorTab(pTabPanel, localeId, class)
+	local pTab = pTabPanel:AddTab(locale.get_text(localeId))
+	local pEditor = gui.create(class, pTab)
+	pEditor:SetAlignment(gui.ALIGNMENT_FILL)
+	return pTab, pEditor, self:AddPanel(pTab, pEditor)
 end
 function ModelViewer:PrepareRendering(pModelView)
 	if self.m_bShowWireframe then
@@ -770,14 +750,5 @@ function ModelViewer:PlayAnimation(anim)
 		return
 	end
 	self.m_pModelView:PlayAnimation(anim)
-end
-function ModelViewer:OnSizeChanged(w, h, ...)
-	gui.Base.OnSizeChanged(self, w, h, ...)
-	if util.is_valid(self.m_pTabSkeleton) == true then
-		local pBones = self.m_pTabSkeleton.m_pBones
-		if util.is_valid(pBones) == true then
-			pBones:ApplySize(w - pBones:GetX(), h)
-		end
-	end
 end
 gui.register("model_viewer", ModelViewer)

@@ -6,6 +6,14 @@ if bPclSuccess ~= true then
 	console.print("WARNING: An error occured trying to load the 'pr_pcl' module: ", bPclSuccess)
 end
 
+local COLUMNS = {
+	{ text = "id", width = 48 },
+	{ text = "bone" },
+	{ text = "convex", width = 70 },
+	{ text = "surface_material" },
+	{ text = "vertex_count", width = 90, right = true },
+}
+
 util.register_class("gui.WIModelEditorPhysics", gui.Base, gui.WIModelEditorPanel)
 function gui.WIModelEditorPhysics:__init()
 	gui.Base.__init(self)
@@ -13,22 +21,11 @@ function gui.WIModelEditorPhysics:__init()
 end
 function gui.WIModelEditorPhysics:OnInitialize()
 	gui.Base.OnInitialize(self)
-
+	self:AddStyleClass("model-editor")
 	self.m_selected = nil
 	self.m_tPhysBuffers = {}
-	local pPhysics = gui.create("WITable", self)
-	pPhysics:SetHeight(186)
-	pPhysics:SetHorizontalAlignment(gui.ALIGNMENT_FILL)
-	pPhysics:SetScrollable(true)
-	pPhysics:SetSelectableMode(gui.Table.SELECTABLE_MODE_SINGLE)
-	pPhysics:SetRowHeight(20)
-	local pHeader = pPhysics:AddHeaderRow()
-	pHeader:SetValue(0, locale.get_text("id"))
-	pHeader:SetValue(1, locale.get_text("bone"))
-	pHeader:SetValue(2, locale.get_text("convex"))
-	pHeader:SetValue(3, locale.get_text("origin"))
-	pHeader:SetValue(4, locale.get_text("surface_material"))
-	pHeader:SetValue(5, locale.get_text("vertex_count"))
+	local pPhysics = self:CreateTable(self, COLUMNS)
+	pPhysics:SetAlignment(gui.ALIGNMENT_FILL)
 	self.m_pPhysics = pPhysics
 
 	self.m_shaderFlat = nil -- shader.get("mde_flat")
@@ -74,7 +71,17 @@ function gui.WIModelEditorPhysics:SetModel(mdl)
 	local skeleton = mdl:GetSkeleton()
 	local meshes = mdl:GetCollisionMeshes()
 	for i, mesh in ipairs(meshes) do
-		local pRow = pPhysics:AddRow()
+		local boneId = mesh:GetBoneParentId()
+		local bone = skeleton:GetBone(boneId)
+		local surfaceMaterial = phys.get_surface_material(mesh:GetSurfaceMaterialId())
+		local pRow = self:AddTableRow(pPhysics, COLUMNS, {
+			tostring(i - 1),
+			(bone ~= nil) and bone:GetName() or locale.get_text("none"),
+			(mesh:IsConvex() == true) and locale.get_text("yes") or locale.get_text("no"),
+			(surfaceMaterial ~= nil) and surfaceMaterial:GetName() or locale.get_text("none"),
+			tostring(mesh:GetVertexCount()),
+		})
+		pRow:SetTooltip("origin: " .. tostring(mesh:GetOrigin()))
 		pRow:AddCallback("OnSelected", function(pRow)
 			if self:IsValid() == false then
 				return
@@ -83,15 +90,6 @@ function gui.WIModelEditorPhysics:SetModel(mdl)
 			self.m_selected = i
 			self:GetEditor():ScheduleEntityForRendering()
 		end)
-		local boneId = mesh:GetBoneParentId()
-		local bone = skeleton:GetBone(boneId)
-		local surfaceMaterial = phys.get_surface_material(mesh:GetSurfaceMaterialId())
-		pRow:SetValue(0, tostring(i - 1))
-		pRow:SetValue(1, (bone ~= nil) and bone:GetName() or locale.get_text("none"))
-		pRow:SetValue(2, (mesh:IsConvex() == true) and locale.get_text("yes") or locale.get_text("no"))
-		pRow:SetValue(3, tostring(mesh:GetOrigin()))
-		pRow:SetValue(4, (surfaceMaterial ~= nil) and surfaceMaterial:GetName() or locale.get_text("none"))
-		pRow:SetValue(5, tostring(mesh:GetVertexCount()))
 		if bPclSuccess == true then
 			local dsFlatVerts = util.DataStream()
 			local dsWireframeVerts = util.DataStream()
@@ -125,7 +123,7 @@ function gui.WIModelEditorPhysics:SetModel(mdl)
 			bufCreateInfo.size = dsFlatVerts:GetSize()
 			bufCreateInfo.usageFlags = prosper.BUFFER_USAGE_VERTEX_BUFFER_BIT
 			bufCreateInfo.memoryFeatures = prosper.MEMORY_FEATURE_GPU_BULK_BIT
-			bufFlatVerts.debugName = "mdlviewer_physics_flat_verts"
+			bufCreateInfo.debugName = "mdlviewer_physics_flat_verts"
 
 			local bufFlatVerts = prosper.create_buffer(bufCreateInfo, dsFlatVerts)
 			if bufFlatVerts == nil then
@@ -133,14 +131,14 @@ function gui.WIModelEditorPhysics:SetModel(mdl)
 			end
 			bufFlatVerts:SetDebugName("mdlviewer_physics_flat_verts")
 			bufCreateInfo.size = dsWireframeVerts:GetSize()
-			bufFlatVerts.debugName = "mdlviewer_physics_wireframe_verts"
+			bufCreateInfo.debugName = "mdlviewer_physics_wireframe_verts"
 			local bufWireframeVerts = prosper.create_buffer(bufCreateInfo, dsWireframeVerts)
 			if bufWireframeVerts == nil then
 				return
 			end
 			bufWireframeVerts:SetDebugName("mdlviewer_physics_wireframe_verts")
 			bufCreateInfo.size = dsFlatIndices:GetSize()
-			bufFlatVerts.debugName = "mdlviewer_physics_bone_indices"
+			bufCreateInfo.debugName = "mdlviewer_physics_bone_indices"
 			local bufFlatBoneIndices = prosper.create_buffer(bufCreateInfo, dsFlatIndices)
 			if bufFlatBoneIndices == nil then
 				return
@@ -150,8 +148,5 @@ function gui.WIModelEditorPhysics:SetModel(mdl)
 			table.insert(self.m_tPhysBuffers, { bufFlatVerts, bufWireframeVerts, bufFlatBoneIndices })
 		end
 	end
-end
-function gui.WIModelEditorPhysics:OnSizeChanged(w, h, ...)
-	gui.Base.OnSizeChanged(self, w, h, ...)
 end
 gui.register("model_editor_physics", gui.WIModelEditorPhysics)
