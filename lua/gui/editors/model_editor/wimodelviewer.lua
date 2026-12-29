@@ -20,7 +20,7 @@ include("editor_wireframe_mesh.lua")
 include("editor_hitboxes.lua")
 include("editor_flexes.lua")
 
-locale.load("model_editor.txt")
+locale.load("model_editor")
 
 ModelViewer.IMPORT_TYPE_MESH = 1
 ModelViewer.IMPORT_TYPE_PHYSICS = 2

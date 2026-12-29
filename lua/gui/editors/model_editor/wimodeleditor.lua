@@ -22,7 +22,7 @@ include("editor_wireframe_mesh.lua")
 include("editor_hitboxes.lua")
 include("editor_flexes.lua")
 
-locale.load("model_editor.txt")
+locale.load("model_editor")
 
 gui.WIModelEditor.IMPORT_TYPE_MESH = 1
 gui.WIModelEditor.IMPORT_TYPE_PHYSICS = 2
