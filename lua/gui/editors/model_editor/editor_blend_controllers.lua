@@ -38,7 +38,7 @@ function gui.WIModelEditorBlendControllers:OnInitialize()
 	self.m_controls = controls
 
 	local row = gui.create_hbox(content):AddStyleClass("model-editor__button-row")
-	local btReset = gui.create("WIButton", row)
+	local btReset = gui.create("pfm_button", row)
 	btReset:SetText(locale.get_text("reset"))
 	btReset:AddCallback("OnPressed", function() self:Reset() end)
 

@@ -61,13 +61,13 @@ function gui.WIModelEditorAnimations:InitializeEvents(pTab)
 
 	local row = gui.create_hbox(content):AddStyleClass("model-editor__button-row")
 	self.m_eventButtons = row
-	local btAdd = gui.create("WIButton", row)
+	local btAdd = gui.create("pfm_button", row)
 	btAdd:SetText(locale.get_text("mde_add_event"))
 	btAdd:AddCallback("OnPressed", function() self:AddEvent() end)
-	local btApply = gui.create("WIButton", row)
+	local btApply = gui.create("pfm_button", row)
 	btApply:SetText(locale.get_text("apply_changes"))
 	btApply:AddCallback("OnPressed", function() self:ApplyEvent() end)
-	local btRemove = gui.create("WIButton", row)
+	local btRemove = gui.create("pfm_button", row)
 	btRemove:SetText(locale.get_text("mde_remove_event"))
 	btRemove:AddCallback("OnPressed", function() self:RemoveEvent() end)
 end
